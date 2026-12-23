@@ -158,7 +158,7 @@ export async function registerFileRequestRoutes(app: FastifyInstance, perIp: Att
     const v = visit(req, reply, row);
     const hash = row.password_hash;
     if (hash === null) return reply.status(204).send();
-    await checkPassword(reply, [[perRequest, `request:${row.id}`], [perIp, `ip:${req.ip}`]], () => verifyPassword(hash, password));
+    await checkPassword(reply, [[perRequest, `request:${row.id}`], [perIp, `ip:${addressKey(req.ip)}`]], () => verifyPassword(hash, password));
     setVisit(reply, row, { ...v, unlockedUntil: Date.now() + UNLOCK_MS });
     return reply.status(204).send();
   }
