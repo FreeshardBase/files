@@ -368,6 +368,23 @@ describe('password', () => {
     for (let i = 0; i < 4; i++) expect((await unlock(r.token, w, 'nope')).statusCode).toBe(403);
     expect((await unlock(r.token, w, 'open sesame')).statusCode).toBe(429);
   });
+
+  it('wrong guesses per address count an IPv6 /64 as one address, across requests (#443)', async () => {
+    const dir = await folder();
+    const rs = [];
+    for (let i = 0; i < 6; i++) rs.push(await request(dir, { label: `Locked ${i}`, password: 'open sesame' }));
+    let n = 0;
+    for (const r of rs.slice(0, 5)) {
+      for (let i = 0; i < 4; i++) {
+        const v = await visitor(r.token, `2001:db8:0:1::${(++n).toString(16)}`);
+        expect((await unlock(r.token, v, 'nope')).statusCode).toBe(403);
+      }
+    }
+    const same = await visitor(rs[5]!.token, '2001:db8:0:1::ffff');
+    expect((await unlock(rs[5]!.token, same, 'open sesame')).statusCode).toBe(429);
+    const other = await visitor(rs[5]!.token, '2001:db8:0:2::1');
+    expect((await unlock(rs[5]!.token, other, 'open sesame')).statusCode).toBe(204);
+  });
 });
 
 describe('the owner side', () => {

@@ -293,6 +293,16 @@ describe('password (#104)', () => {
     expect((await unlock(ls[5]!.token, 'pw', '203.0.113.51')).statusCode).toBe(204);
   });
 
+  it('per address counts an IPv6 /64 as one address: rotating inside it does not reset the 20 (#443)', async () => {
+    const dir = await folder({ 'a.txt': 'alpha' });
+    const ls = [];
+    for (let i = 0; i < 6; i++) ls.push(await link(`${dir}/a.txt`, { password: 'pw' }));
+    let n = 0;
+    for (const l of ls.slice(0, 5)) for (let i = 0; i < 4; i++) expect((await unlock(l.token, 'nope', `2001:db8:0:1::${(++n).toString(16)}`)).statusCode).toBe(403);
+    expect((await unlock(ls[5]!.token, 'pw', '2001:db8:0:1::ffff')).statusCode).toBe(429);
+    expect((await unlock(ls[5]!.token, 'pw', '2001:db8:0:2::1')).statusCode).toBe(204);
+  });
+
   const codeOf = (r: { statusCode: number; json: () => { code: string } }) => (r.statusCode === 204 ? 'UNLOCKED' : r.json().code);
   // #196: the check and the count are one step. Without that, a burst all passes the check before argon2 has settled a
   // single guess, and any number of guesses get through.
