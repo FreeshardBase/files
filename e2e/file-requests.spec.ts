@@ -416,3 +416,28 @@ test('#425: the file limit is a hint under the files field, not a placeholder', 
   await page.keyboard.press('Escape');
   await expect(d).toHaveCount(0);
 });
+
+// files#426: on a phone the unlock form's field and "Open" button span the page column (DESIGN.md "Public links": "On
+// phone width the page's buttons take the full row and are 44 px high"), not 68 px of 380.
+test('#426: on a phone the locked file request page\'s password field and "Open" button take the full row', async ({ page, browser, baseURL }, info) => {
+  test.skip(info.project.name !== 'mobile-chrome', 'phone width');
+  const dir = `request426-${tag(info)}`;
+  await setup(page, dir);
+  const headers = await apiHeaders(page);
+  const r = await page.request.post('/api/v1/requests', { headers, data: { source: 'home', path: `/${dir}`, label: `Locked ${tag(info)}`, password: 'pw' } });
+  expect(r.status(), await r.text()).toBe(201);
+  const { token } = await r.json();
+  try {
+    const v = await visitor(browser, info, baseURL!);
+    await v.goto(`/r/${token}`);
+    const column = (await v.locator('main section').boundingBox())!;
+    const field = (await v.getByLabel('Password').boundingBox())!;
+    const open = (await v.getByRole('button', { name: 'Open' }).boundingBox())!;
+    expect(field.width, 'password field').toBeGreaterThanOrEqual(0.9 * column.width);
+    expect(open.width, 'Open button').toBeGreaterThanOrEqual(0.9 * column.width);
+    expect(open.height).toBeGreaterThanOrEqual(44);
+    await v.context().close();
+  } finally {
+    await cleanUp(page, dir);
+  }
+});

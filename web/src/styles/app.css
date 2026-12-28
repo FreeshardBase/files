@@ -386,7 +386,10 @@ a:where(:hover) { text-decoration: underline; }
 .request-drop.dragging { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, transparent); }
 .request-progress { flex: 1 1 120px; accent-color: var(--accent); }
 @media (max-width: 600px) {
-  .link-actions .button, .link-unlock .button { flex: 1 1 auto; justify-content: center; min-height: 44px; }
+  .link-actions .button { flex: 1 1 auto; justify-content: center; min-height: 44px; }
+  /* #426: the unlock form is a plain block, so its field and button span the column by width, not by flex */
+  .link-unlock .fs-field { max-width: none; }
+  .link-unlock .fs-input, .link-unlock .button { width: 100%; justify-content: center; min-height: 44px; }
 }
 @media (max-width: 600px) {
   .share-option { min-height: 44px; display: flex; align-items: center; }
