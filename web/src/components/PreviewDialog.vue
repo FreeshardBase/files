@@ -52,19 +52,32 @@ onMounted(() => document.addEventListener('keydown', onKey));
 onBeforeUnmount(() => document.removeEventListener('keydown', onKey));
 
 const close = () => emit('close', entry.value.path);
+// files#435: the empty room of the image/video well around the media closes like the scrim; the media itself, text,
+// Markdown and PDF do not (text stays selectable). Press and release must both land on the well.
+let pressedOnWell = false;
+const onWellPointerdown = (e: PointerEvent) => { pressedOnWell = e.target === e.currentTarget; };
+function onWellClick(e: MouseEvent) {
+  const hit = pressedOnWell && e.target === e.currentTarget;
+  pressedOnWell = false;
+  if (hit && (kind.value === 'image' || kind.value === 'video')) close();
+}
 const size = (n: number) => formatSize(n, intlLocale(locale.value));
 </script>
 
 <template>
   <AppDialog
     :title="entry.name"
+    :close-label="$t('preview.close')"
     wide
+    close-on-scrim
     @close="close"
   >
     <div
       :key="entry.path"
       class="preview-body"
       :data-kind="kind"
+      @pointerdown="onWellPointerdown"
+      @click="onWellClick"
     >
       <p
         v-if="failed"
@@ -135,20 +148,28 @@ const size = (n: number) => formatSize(n, intlLocale(locale.value));
       <div class="preview-nav">
         <button
           type="button"
-          class="button"
+          class="icon-button preview-step"
+          :aria-label="$t('preview.previous')"
           :aria-disabled="index === 0"
           @click="go(-1)"
         >
-          {{ $t('preview.previous') }}
+          <span
+            class="icon icon-chevron-left"
+            aria-hidden="true"
+          />
         </button>
         <span class="preview-position">{{ $t('preview.position', { n: index + 1, total: files.length }) }}</span>
         <button
           type="button"
-          class="button"
+          class="icon-button preview-step"
+          :aria-label="$t('preview.next')"
           :aria-disabled="index === files.length - 1"
           @click="go(1)"
         >
-          {{ $t('preview.next') }}
+          <span
+            class="icon icon-chevron-right"
+            aria-hidden="true"
+          />
         </button>
       </div>
       <a
@@ -156,15 +177,10 @@ const size = (n: number) => formatSize(n, intlLocale(locale.value));
         :class="{ primary: kind === 'none' || failed }"
         :href="downloadHref(source, [entry])"
         download
-      >{{ $t('preview.download') }}</a>
-      <button
-        type="button"
-        class="button"
-        data-autofocus
-        @click="close"
-      >
-        {{ $t('preview.close') }}
-      </button>
+      ><span
+        class="icon icon-download"
+        aria-hidden="true"
+      />{{ $t('preview.download') }}</a>
     </template>
   </AppDialog>
 </template>

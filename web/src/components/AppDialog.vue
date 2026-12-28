@@ -8,9 +8,12 @@ import { nextTick, onBeforeUnmount, onMounted, ref, useId } from 'vue';
 // Every dialog's title sits over a hairline and its action row under one, like Calendar's modals (#244).
 // `closeLabel`: an X icon button of that name beside the title (#242). The focus then starts on the title, which stops
 // after two lines and carries its whole text as `title`. `label`: an uppercase label over the title, part of the
-// dialog's name.
+// dialog's name. `closeOnScrim`: a click on the scrim closes (files#435, only the preview); every other dialog keeps its
+// scrim inert, so a stray tap cannot skip a file in the collision dialog. Press and release must both land on the scrim:
+// a text selection dragged out of the sheet ends there without closing.
 const props = defineProps<{
   title: string; returnFocus?: HTMLElement | null; wide?: boolean; drawer?: boolean; label?: string; closeLabel?: string;
+  closeOnScrim?: boolean;
 }>();
 const emit = defineEmits<{ close: [] }>();
 const host = ref<HTMLElement>();
@@ -35,6 +38,13 @@ function onKeydown(e: KeyboardEvent) {
   const at = document.activeElement;
   if (e.shiftKey && (at === first || !box.value?.contains(at))) { e.preventDefault(); last.focus(); }
   else if (!e.shiftKey && (at === last || !box.value?.contains(at))) { e.preventDefault(); first.focus(); }
+}
+let pressedOnScrim = false;
+function onScrimPointerdown(e: PointerEvent) { pressedOnScrim = e.target === e.currentTarget; }
+function onScrimClick(e: MouseEvent) {
+  const hit = pressedOnScrim && e.target === e.currentTarget;
+  pressedOnScrim = false;
+  if (hit && props.closeOnScrim) emit('close');
 }
 // Backstop for focus that arrives from outside anyway (a click on the scrim, script focus).
 function onFocusin(e: FocusEvent) {
@@ -66,6 +76,8 @@ onBeforeUnmount(() => {
       ref="host"
       class="app-dialog-scrim"
       :class="{ 'app-dialog-scrim-drawer': drawer }"
+      @pointerdown="onScrimPointerdown"
+      @click="onScrimClick"
     >
       <div
         ref="box"

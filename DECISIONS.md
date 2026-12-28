@@ -1424,3 +1424,9 @@ Question: in the Files dialog of a file request, the facts (the "New" pill, size
 Decision: a row is a two-column grid, icon | name. The facts keep their order ("New", size, "from …", date) in `.received-facts`, a muted line in the name's column, so nothing wraps back under the icon. DESIGN.md's file request paragraph says so. The dates line up when the facts before them are equally wide; a fixed slot for the size with the figures first, as files#400 proposes, is left to that pull request.
 
 Why: the release pull request carries the app code of the factory's release patch set unchanged (factory #531), so the order is not changed here. Figures first changes the line once more and gets its own review in files#400.
+
+## 2026-12-17: The preview reads like an image viewer (files#435, factory #470)
+
+Previous and Next are chevron icon buttons (their names stay `preview.previous`/`preview.next` via `aria-label`), Close is the X in the head (`closeLabel`, as in the details drawer, #242), and Download carries the download icon before its text. The text button "Close" is gone, so there is only one control of that name; the initial focus now starts on the title, like the drawer's. A click outside the content closes: on the scrim and on the empty room of the image/video well, both through the same close as Esc, so the focus returns to the row of the file shown last (#142).
+
+Why: the UAT walkthrough of 1.0.0 expected the controls of every image viewer. Closing on the scrim is an opt-in prop of `AppDialog` (`closeOnScrim`), used only by the preview: the collision dialog keeps its inert scrim, so a stray tap still cannot skip a file. A close needs press and release on the scrim (or the well) itself, so selecting text and letting go outside the sheet does not close. Text, Markdown and PDF close only on the scrim, so their text stays selectable.
