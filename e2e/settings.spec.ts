@@ -178,14 +178,25 @@ test('each folder-layout checkbox has its own line with its hint under it', asyn
   expect(Math.abs(tabsHint.left - dualHint.left)).toBeLessThan(1);
 });
 
-// Screenshot baselines of the folder view in both themes and all three languages. The modification dates change with
-// every run and are masked; everything else in the folder is fixed.
+// Screenshot baselines of the folder view in both themes and all three languages. The modification dates are masked,
+// but their text still sets the width of the date column and so the place of every other column: with the real dates
+// the English baselines broke on the 1st to 9th of a month ("1 Nov 2026" is narrower than "31 Oct 2026") and with
+// every month name of another width. The listing therefore gives both files one fixed date, far outside any real one,
+// so a real date can never stand in for it (factory #140); everything else in the folder is fixed.
+const SCREENSHOT_MODIFIED = '+200000-09-30T12:00:00.000Z';
 for (const theme of ['light', 'dark'] as const) {
   for (const locale of ['de-du', 'de-sie', 'en'] as const) {
     test(`folder view screenshot: ${theme}, ${locale}`, async ({ page }) => {
       await putFile(page, '/Screens/Report.txt', 'quarterly numbers\n');
       await putFile(page, '/Screens/Plan.md', '# Plan\n\nsteps\n');
       await putSettings(page, { locale, theme });
+      await page.route('**/api/v1/sources/home/list?**', async (route) => {
+        const res = await route.fetch();
+        const body = await res.json() as { entries: { modified?: string }[] };
+        expect(body.entries.length).toBeGreaterThan(0);
+        for (const e of body.entries) e.modified = SCREENSHOT_MODIFIED;
+        await route.fulfill({ response: res, json: body });
+      });
       await page.goto('/home/Screens');
       const view = page.locator('section.folder');
       await expect(view.locator('tr', { hasText: 'Report.txt' })).toBeVisible();
