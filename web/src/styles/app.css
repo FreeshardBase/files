@@ -747,15 +747,14 @@ a:where(:hover) { text-decoration: underline; }
   :is(.file-list tbody tr, .gallery-tile) { scroll-margin-bottom: var(--selection-bar-height, 0px); }
 }
 
-.upload-buttons { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 /* The phone toolbar (#245): sort menu, view switch and one "Upload" menu (files, folder, new folder) on one row, so the
-   list starts right under it; the three buttons it stands in for stay on the desktop. */
+   list starts right under it; the desktop keeps "New folder" and its own "Upload" menu (files#434 part 2). */
 .item-menu.add-menu { display: none; }
 .menu-trigger .icon { width: 16px; height: 16px; background: currentColor; }
 @media (max-width: 600px) {
   .toolbar-actions:has(.add-menu) { flex-wrap: nowrap; width: 100%; }
   .toolbar-actions:has(.add-menu) .sort-menu { flex: 1 1 auto; min-width: 0; }
-  .toolbar-actions .new-folder-button, .toolbar-actions .upload-buttons { display: none; }
+  .toolbar-actions .new-folder-button, .item-menu.upload-menu { display: none; }
   .item-menu.add-menu { display: flex; flex: none; }
 }
 /* A drop into the open folder (files from the desktop, or items dragged over from the other pane, #218): the folder's

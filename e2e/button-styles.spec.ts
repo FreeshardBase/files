@@ -101,15 +101,16 @@ test('buttons and list rows answer hover and press; the change is a short transi
     await openFolder(page, dir);
     await page.mouse.move(0, 0);
 
-    // The phone has no upload labels in the toolbar (#245): its neutral button is the selection bar's "Rename", its
-    // forward action the "Upload" menu button.
+    // The desktop's neutral toolbar button is "New folder", its forward action the "Upload" menu button (files#434
+    // part 2). The phone has neither in the toolbar (#245): its neutral button is the selection bar's "Rename", its
+    // forward action the "Upload" menu that also holds "New folder".
     if (mobile(info)) {
       await row(page, 'ledger.csv').getByRole('checkbox').check();
       await page.mouse.move(0, 0); // the selection bar may open under the pointer the check left behind
     }
     const neutral = mobile(info) ? page.locator('.selection-bar .button', { hasText: /^\s*(Umbenennen|Rename)\s*$/ })
-      : page.locator('label.button.upload:not(.primary)');
-    const primary = page.locator(mobile(info) ? '.add-menu .button.primary' : 'label.button.primary.upload');
+      : page.locator('.toolbar-actions .button.new-folder-button:not(.primary)');
+    const primary = page.locator(mobile(info) ? '.add-menu .button.primary' : '.upload-menu .button.primary');
     await expect(neutral).toBeVisible();
     expect(await style(neutral, 'transition-property')).toMatch(/border-color.*background-color|background-color.*border-color/);
     expect(await style(neutral, 'transition-duration')).toMatch(/^0\.15s/);
@@ -317,8 +318,8 @@ test('buttons and fields share one height: 36 px, 44 px on the phone (#238 B9)',
   for (const scheme of SCHEMES) {
     await page.emulateMedia({ colorScheme: scheme });
     await page.goto('/home');
-    // On the phone the toolbar's "Upload" is the menu button that stands in for the upload labels (#245).
-    const upload = page.locator(mobile(info) ? '.add-menu .button.primary' : 'label.button.primary.upload');
+    // The toolbar's "Upload" is a menu button, on the phone the one that also holds "New folder" (#245, files#434 part 2).
+    const upload = page.locator(mobile(info) ? '.add-menu .button.primary' : '.upload-menu .button.primary');
     await expect(upload).toBeVisible();
     expect((await box(upload)).height).toBeCloseTo(want, 0);
     const search = page.locator('.search-input');

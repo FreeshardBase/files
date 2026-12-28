@@ -104,7 +104,7 @@ The SPA always sends `onCollision=fail` first. `LocalBackend.write` now answers 
 
 The first "keep both" name is `name (1).ext`, as the issue states, not `(2)` as before. Nothing has been deployed, so nothing depends on the old numbering. The dialog shows the name from the server's `params`, because the server decides which entry conflicts.
 
-`<AppDialog>` is open while it is mounted. It makes every other child of `<body>` `inert`, sets `overflow: hidden` on `<html>`, traps Tab, and restores focus on unmount to `returnFocus` (for an upload, the upload button's input) or to the element focused before. It uses no native `<dialog>`, because `showModal()` lets Tab leave into the browser chrome and it would be a second code path to keep accessible. The lint config bans `role="dialog"`/`alertdialog`, a bound `:role` and `<dialog>` outside `AppDialog.vue`.
+`<AppDialog>` is open while it is mounted. It makes every other child of `<body>` `inert`, sets `overflow: hidden` on `<html>`, traps Tab, and restores focus on unmount to `returnFocus` (for an upload, the toolbar's "Upload" menu button) or to the element focused before. It uses no native `<dialog>`, because `showModal()` lets Tab leave into the browser chrome and it would be a second code path to keep accessible. The lint config bans `role="dialog"`/`alertdialog`, a bound `:role` and `<dialog>` outside `AppDialog.vue`.
 
 ## 2026-10-15: rename, move, copy and delete in the home (#137)
 
@@ -1474,3 +1474,11 @@ Why: a separate component rather than a mode of `FolderPicker`, whose contract i
 `free` is the only figure from the shard's disk a member gets (decided by Max, factory #478, 2026-12-17): not the volume's size, its free bytes or the reserve, which stay the admin's (#320). A member could already find it out by probing, since tus creation and `PUT content` with a declared size answer STORAGE_FULL past it. The overview reads `left()` without `serialized()`, so a page view never waits for or blocks a write.
 
 Not chosen: a bar only with a quota (invisible by default, and real shards have no admin to set one), `/admin/disk` for everyone (gives away size and reserve), estimating in the client.
+
+## 2026-12-23: One "Upload" on the desktop toolbar (files#434 part 2, factory #502)
+
+Question: the desktop toolbar had two upload buttons, "Upload" and "Upload folder" (UAT: one upload control instead of two entry points). Can one control take files and a folder?
+
+- **One picker cannot.** A file input with `webkitdirectory` picks only a folder, without it only files; the browser has no dialog for both. So the desktop gets one menu button "Upload ⌄" with "Files…" and "Folder…", the pattern of the phone's menu (#245): `ItemMenu` with `text`, so it opens, flips and closes like every item menu and returns the focus to its button. This replaces "The desktop keeps its three buttons" of #245 M3; "New folder" keeps its own button (and Shift+N), so it is not in this menu.
+- **The entries click the toolbar's own two inputs** (`UploadButton.vue`, now the inputs only, `hidden`), so there is still one upload path; the phone's menu, the empty area's context menu (#340) and dropping are unchanged. No input is in the tab order or holds the focus.
+- **A dialog opened by an upload returns to the visible menu button**, the desktop's or the phone's.

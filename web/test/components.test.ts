@@ -62,12 +62,17 @@ describe('Breadcrumbs', () => {
 });
 
 describe('UploadButton', () => {
-  it('keeps the file input focusable (not display:none, not removed from tab order)', () => {
+  // files#434 part 2: the toolbar's "Upload" menus (desktop and phone, #245) open the two pickers, so neither has a
+  // label of its own, and the focus never rests on an invisible input (it returns to the menu button).
+  it('holds only the two pickers, files and a folder, both hidden and out of the tab order', () => {
     const w = mount(UploadButton, { global: { plugins: [i18n] } });
-    const input = w.find('input[type=file]');
-    expect(input.attributes('tabindex')).toBeUndefined();
-    expect(input.attributes('hidden')).toBeUndefined();
-    expect(input.classes()).toContain('visually-hidden');
+    const inputs = w.findAll('input[type=file]');
+    expect(inputs.map((i) => i.attributes('data-testid'))).toEqual(['upload-input', 'upload-folder-input']);
+    for (const input of inputs) expect(input.attributes('hidden')).toBeDefined();
+    expect(inputs[0]!.attributes('multiple')).toBeDefined();
+    expect(inputs[1]!.attributes('webkitdirectory')).toBeDefined();
+    expect(w.findAll('label')).toHaveLength(0);
+    expect(w.text()).toBe('');
   });
 });
 

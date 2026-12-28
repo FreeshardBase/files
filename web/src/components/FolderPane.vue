@@ -223,6 +223,7 @@ const gallery = ref<InstanceType<typeof GalleryGrid>>();
 const conflict = ref<{ name: string; remaining: number; returnFocus?: HTMLElement | null; answer: (c: CollisionChoice) => void } | null>(null);
 const uploadButton = ref<InstanceType<typeof UploadButton>>();
 const addMenu = ref<InstanceType<typeof ItemMenu>>();
+const uploadMenu = ref<InstanceType<typeof ItemMenu>>();
 const list = ref<InstanceType<typeof FileList>>();
 
 // `?select=<path>` (a search result, #145): once this folder's list is in, that item is selected and focused.
@@ -434,11 +435,17 @@ const addItems = computed<MenuItem[]>(() => [
   { id: 'folder', label: t('upload.folderButton') },
   { id: 'mkdir', label: t('folder.newFolder') },
 ]);
-// A dialog opened by an upload returns to the upload control the member can see: the file input of the desktop's
-// "Upload", or on the phone the menu button that stands in for it.
+// The desktop toolbar's one "Upload" (files#434 part 2): a menu of the same two pickers, without "New folder", which
+// has its own button there.
+const uploadItems = computed<MenuItem[]>(() => [
+  { id: 'files', label: t('upload.menuFiles') },
+  { id: 'folder', label: t('upload.menuFolder') },
+]);
+// A dialog opened by an upload returns to the upload control the member can see: the desktop's "Upload" menu button,
+// or on the phone the one that also holds "New folder".
 function uploadFocus(): HTMLElement | undefined {
-  const input = uploadButton.value?.input;
-  return input?.parentElement?.checkVisibility() ? input : addMenu.value?.trigger ?? input;
+  const desktop = uploadMenu.value?.trigger;
+  return desktop?.checkVisibility() ? desktop : addMenu.value?.trigger ?? desktop;
 }
 function onAdd(id: string) {
   if (id === 'files') uploadButton.value!.input!.click();
@@ -831,7 +838,18 @@ defineExpose({
           ref="uploadButton"
           @files="upload"
         />
-        <!-- On the phone this menu stands in for the three buttons above, so the toolbar keeps one row (#245). -->
+        <!-- One "Upload" with "Files…" and "Folder…" (files#434 part 2); hidden on the phone, where the next menu has
+             it all. -->
+        <ItemMenu
+          v-if="canUpload"
+          ref="uploadMenu"
+          class="upload-menu"
+          :label="$t('upload.button')"
+          :text="$t('upload.button')"
+          :items="uploadItems"
+          @select="onAdd"
+        />
+        <!-- On the phone this menu stands in for the two controls above, so the toolbar keeps one row (#245). -->
         <ItemMenu
           v-if="canUpload"
           ref="addMenu"

@@ -65,10 +65,12 @@ test('the folder toolbar is one row on the phone; "Upload folder" and "New folde
     const newFolder = actions.getByRole('button', { name: /^(Neuer Ordner|New folder)$/ });
     const folderUpload = actions.locator('label.button', { hasText: /^\s*(Ordner hochladen|Upload folder)\s*$/ });
     if (!mobile(info)) {
-      // The desktop keeps its separate buttons and has no menu.
+      // The desktop keeps "New folder" as a button and has one "Upload" menu of its own without it (files#434 part 2),
+      // not the phone's.
       await expect(newFolder).toBeVisible();
-      await expect(folderUpload).toBeVisible();
-      await expect(addMenu(page)).toBeHidden();
+      await expect(folderUpload).toHaveCount(0);
+      await expect(page.locator('.add-menu')).toBeHidden();
+      await expect(page.locator('.upload-menu')).toBeVisible();
       continue;
     }
     await expect(newFolder).toBeHidden();

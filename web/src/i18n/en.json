@@ -500,6 +500,8 @@
     "button": "Upload",
     "files": "Upload files",
     "folderButton": "Upload folder",
+    "menuFiles": "Files…",
+    "menuFolder": "Folder…",
     "done": "“{name}” uploaded",
     "summary": "{done} of {total} uploaded",
     "summarySkipped": "{done} of {total} uploaded, {skipped} skipped",
