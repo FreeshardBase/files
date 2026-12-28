@@ -1,5 +1,6 @@
 {
   "app": {
+    "skipToContent": "Zum Inhalt springen",
     "name": "Dateien",
     "retry": "Erneut versuchen",
     "signInAgain": "Erneut anmelden",

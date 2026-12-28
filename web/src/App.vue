@@ -34,6 +34,12 @@ const router = useRouter();
 const route = useRoute();
 const { t } = useI18n();
 const showLoginFailed = loginFailed();
+// #369: the skip link, the shell's first Tab stop, moves the focus to the folder content (the file list), so the next Tab
+// is the list's first control; a page without a folder takes the focus on its page column.
+function skipToContent() {
+  const main = document.getElementById('main');
+  (main?.querySelector<HTMLElement>('.folder-content') ?? main)?.focus();
+}
 usePageTitle();
 // A failed login is said on its own, outside the shell; every other state keeps the shell (#240).
 const loginFailedHere = computed(() => session.error?.code === 'UNAUTHENTICATED' && showLoginFailed);
@@ -135,6 +141,11 @@ onMounted(async () => {
     v-else
     class="app-shell"
   >
+    <a
+      class="skip-link"
+      href="#main"
+      @click.prevent="skipToContent"
+    >{{ $t('app.skipToContent') }}</a>
     <header class="app-header">
       <AppTitle />
       <SearchBox v-if="session.me" />
@@ -496,7 +507,11 @@ onMounted(async () => {
           </template>
         </div>
       </nav>
-      <main class="app-main">
+      <main
+        id="main"
+        class="app-main"
+        tabindex="-1"
+      >
         <template v-if="session.me">
           <UploadPanel
             v-if="!route.meta.folder"
@@ -539,7 +554,9 @@ onMounted(async () => {
     </div>
     <main
       v-else
+      id="main"
       class="app-main"
+      tabindex="-1"
     >
       <p role="alert">
         {{ $t('errors.LOGIN_FAILED') }}

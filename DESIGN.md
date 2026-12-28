@@ -110,7 +110,7 @@ These follow Calendar's rules (#238).
 
 - **Height.** A button is 36 px high, like a `.fs-input` field, so a field and its button align in one row (44 px on phone width, see above).
 - **Hover and press.** A plain button takes the `--bg` ground and an `--ink-muted` hairline under the pointer; the forward and the destructive action keep their hairline and take an 8 % tint of their own colour. A pressed button rests on `--ink` at 6 %. Border and ground change over 0.15 s (the motion note in `tokens.json`). A dimmed button does not answer.
-- **Focus.** A button shows the teal ring for the keyboard only (`:focus-visible`), never after a click. A label that wraps a hidden file input ("Upload") shows the ring of its input.
+- **Focus.** A button shows the teal ring for the keyboard only (`:focus-visible`), never after a click. The first Tab stop of the shell is "Skip to content" (#369), out of sight until it has the keyboard focus, then top left on the surface tone; it moves the focus to the folder content, so the next Tab is the file list's first control. A label that wraps a hidden file input ("Upload") shows the ring of its input.
 - **Rows.** A list row under the pointer takes `--ink` at 3 %; a selected row keeps its teal tint.
 - **Links.** A link in running text is teal (`--line`) without an underline, underlined on hover. Links in rendered Markdown keep their underline, since they sit inside text the member did not style. A link styled as a button ("Open", "Open folder") is a button in every list.
 - **Weight.** Revoking an app password is a danger outline, like "Remove access", since it ends access and asks first.

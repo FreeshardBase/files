@@ -56,6 +56,15 @@ a:where(:hover) { text-decoration: underline; }
 
 /* The page grid (#239): the sidebar's width (200 px of content, its padding and hairline) is shared with the header, so
    the search field in the header starts on the edge of the page column below it. */
+/* #369: the skip link is the shell's first Tab stop. It sits above the page's top edge until the keyboard focuses it, then
+   shows top left on the surface tone with the teal focus ring. At least 44 px high, so on a phone it is a touch target too. */
+.skip-link {
+  position: absolute; top: var(--space-2); left: var(--space-2); z-index: 100; padding: 0 var(--space-3);
+  display: inline-flex; align-items: center; box-sizing: border-box; min-height: 44px; min-width: 44px;
+  background: var(--surface); border-radius: var(--radius-control); transform: translateY(-200%);
+}
+.skip-link:focus-visible { transform: none; }
+.app-main:focus { outline: none; }
 .app-shell { display: flex; flex-direction: column; min-height: 100%; --nav-width: 240px; }
 .app-header {
   display: flex; align-items: center; gap: var(--space-3);
