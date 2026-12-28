@@ -1443,7 +1443,7 @@ Why: a mouse user selects with the checkbox, so the keys must work where the foc
 
 Question: "My shares" did not say how to make a share, and in the share dialog the parts of one public link (label, facts, address, buttons) ran into the next link's. The issue names the menu entry "Teilen".
 
-Decision: "My shares" has one muted sentence under its title in both states (empty and filled): shares and public links are made on the item, through its menu ⋮, right-click or a long press, entry "Freigeben" / "Share" (`myShares.hint`, the entry's name comes from `actions.share`). In the share dialog each public link is a card (`.link-cards`: hairline all round, tile radius, a gap between cards). "My shares" keeps its hairline rows, since the bold item link already starts each row.
+Decision: "My shares" has one muted sentence under its title in both states (empty and filled): shares and public links are made on the item, through its menu ⋮, right-click or a long press, entry "Freigeben" / "Share" (`myShares.hint`, the entry's name comes from `actions.share`). In the share dialog each public link is a card (`.link-cards`, since files#448 `.fs-cards`: hairline all round, tile radius, a gap between cards). "My shares" kept its hairline rows, since the bold item link already starts each row; files#448 (2026-12-25, below) made its entries cards as well.
 
 Why: the menu entry is "Freigeben" and "teilen" is reserved for the OS share sheet and the visitor's page (#246); a hint saying "Teilen" would point to an entry that does not exist. The cards get their own class because `.fs-entry-list` and `.fs-link-rows` also draw "My shares", file requests and "Who has access". The "Downloads left" counter that updates live is on the visitor's page; the dialog's "0 of 1 downloads" is read when it opens, as before.
 
@@ -1493,3 +1493,13 @@ Question: Favourites had no way to the folder a favourite is in, and "Remove" re
 - The location stays the one-line text of #244, only smaller; no clickable crumbs.
 
 Not chosen: text buttons "Open folder"/"Remove from favourites" (the row gets wider than the stacked layout allows on a phone), clickable crumbs (a second way of navigating without a need in files#447).
+
+## 2026-12-25: "My shares" as cards (files#448, factory #515)
+
+Question: "My shares" drew its two sections, "Public links" and "Shared with members", as hairline rows; Max asked again (files#448, after files#436) for one card per entry. The issue also names "Shards"; the only view with "sections separated by a horizontal line" is "My shares", so "Shards" is read as "Shares" (product owner, factory #515). "Shared with me" (a table) and "Cloud accounts" stay as they are.
+
+Decision: every entry of both sections is a card like the share dialog's public links: a hairline all round, the tile radius, `--space-3` padding, a `--space-2` gap, no shadow, no fill. One class `.fs-cards` draws both; the dialog's `.link-cards` became `.fs-cards`, so the page and the dialog cannot drift apart. The markup, the parts of an entry, the section titles, the notes and the empty sentence stay, and so does the tab order.
+
+Why: Max's request overrides the 2026-12-18 note that "My shares" keeps its rows. The rule names its own class, never `.fs-entry-list` or `.fs-link-rows`, which the version history, the details drawer, the share dialog's member rows and the file requests also use; those keep their hairline rows.
+
+Not chosen: adding `.link-cards` to the page's lists (a "link" class on member shares), a second card rule for the page (two rules to keep alike).

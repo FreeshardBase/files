@@ -389,9 +389,11 @@ a:where(:hover) { text-decoration: underline; }
 .details-facts dd { margin: 0; overflow-wrap: anywhere; }
 /* Public links (#147): the share dialog's link list and form, and the visitor's share page; see DESIGN.md */
 .fs-link-rows .share-level { flex-basis: 100%; }
-/* In the share dialog each link is a card of its own (files#436); "My shares" keeps its hairline rows. */
-.link-cards { display: grid; gap: var(--space-2); }
-.link-cards li, .link-cards li:last-child {
+/* One card per entry (hairline all round, tile radius, a gap between cards, no shadow, no fill): the share dialog's
+   public links (files#436) and both sections of "My shares" (files#448). Only lists that name the class, never
+   .fs-entry-list or .fs-link-rows as such, which the version history, the drawer and the file requests share. */
+.fs-cards { display: grid; gap: var(--space-2); }
+.fs-cards li, .fs-cards li:last-child {
   padding: var(--space-3); border: var(--border-w) solid var(--border); border-radius: var(--radius-tile);
 }
 .link-address { flex: 1 1 100%; box-sizing: border-box; font-family: var(--font-mono); font-size: var(--fs-mono); }

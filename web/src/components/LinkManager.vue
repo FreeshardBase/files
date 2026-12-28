@@ -120,7 +120,7 @@ const downloads = (l: PublicLink) => l.maxDownloads === null
     </h3>
     <ul
       v-if="links.length"
-      class="fs-entry-list fs-link-rows link-cards"
+      class="fs-entry-list fs-link-rows fs-cards"
       :aria-labelledby="headingId"
     >
       <li

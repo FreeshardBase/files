@@ -159,7 +159,7 @@ async function removeShare(s: OutgoingShare) {
       </p>
       <ul
         v-else
-        class="fs-entry-list fs-link-rows mine-rows"
+        class="fs-entry-list fs-link-rows mine-rows fs-cards"
         :aria-labelledby="linksId"
       >
         <li
@@ -242,7 +242,7 @@ async function removeShare(s: OutgoingShare) {
       </p>
       <ul
         v-else
-        class="fs-entry-list mine-rows"
+        class="fs-entry-list mine-rows fs-cards"
         :aria-labelledby="sharesId"
       >
         <li

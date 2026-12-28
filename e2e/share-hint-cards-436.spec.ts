@@ -2,8 +2,9 @@ import { expect, test, type Browser, type Locator, type Page, type TestInfo } fr
 
 // factory #473 (files#436): "My shares" says where shares and public links are made (the item's menu, "Freigeben" /
 // "Share"), whether the page is empty or not; in the share dialog every public link is its own card (hairline all
-// round, tile radius, a gap between cards), while the rows of "My shares" keep their hairlines. Runs on the cloud
-// server like my-shares.spec.ts, where member2 never shares anything. Desktop and phone width.
+// round, tile radius, a gap between cards); since files#448 (factory #515) the entries of "My shares" are such cards
+// too (my-shares-cards-448.spec.ts). Runs on the cloud server like my-shares.spec.ts, where member2 never shares
+// anything. Desktop and phone width.
 test.use({ baseURL: `http://127.0.0.1:${process.env.E2E_CLOUD_PORT}` });
 
 const tag = (info: TestInfo) => `${info.project.name}-${info.repeatEachIndex}-${info.retry}`;
@@ -79,7 +80,7 @@ test('#436: "My shares" of a member who has shared nothing says where shares are
   }
 });
 
-test('#436: "My shares" with a link still says where shares are made, and its rows are no cards', async ({ page }, info) => {
+test('#436: "My shares" with a link still says where shares are made, and its rows are cards (#448)', async ({ page }, info) => {
   await page.goto('/auth/login?returnTo=%2Fhome');
   await expect(page).toHaveURL(/\/home$/);
   const dir = `hint436-${tag(info)}`; const name = `hint-${tag(info)}.txt`;
@@ -91,9 +92,10 @@ test('#436: "My shares" with a link still says where shares are made, and its ro
   const list = page.locator('main').getByRole('list', { name: /Öffentliche Links|Public links/ });
   const row = list.getByRole('listitem').filter({ hasText: `Hint link ${tag(info)}` });
   await expect(row).toBeVisible();
-  // The cards are the dialog's only: a "My shares" row keeps the hairline under it and nothing round it.
-  const [top, right, , left, radius] = await frame(row);
-  expect([top, right, left, radius]).toEqual([0, 0, 0, 0]);
+  // Max (files#448): a "My shares" entry is a card like the dialog's, hairline all round and the tile radius.
+  const [top, right, bottom, left, radius] = await frame(row);
+  for (const [side, w] of Object.entries({ top, right, bottom, left })) expect(w, `row border-${side}`).toBeGreaterThan(0);
+  expect(radius, 'row radius').toBeGreaterThan(0);
 });
 
 test('#436: in the share dialog every public link is a card of its own', async ({ page }, info) => {
