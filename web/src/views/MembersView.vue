@@ -91,13 +91,6 @@ function submit(m: MemberUsage) {
           {{ $t('members.intro') }}
         </p>
         <p
-          class="status"
-          role="status"
-          aria-live="polite"
-        >
-          {{ status }}
-        </p>
-        <p
           v-if="alert"
           role="alert"
         >
@@ -218,6 +211,14 @@ function submit(m: MemberUsage) {
             </tr>
           </tbody>
         </table>
+        <!-- Under the content, as in Favourites (#408): an empty status line above it would push the content down (#423). -->
+        <p
+          class="status"
+          role="status"
+          aria-live="polite"
+        >
+          {{ status }}
+        </p>
       </template>
     </template>
   </section>

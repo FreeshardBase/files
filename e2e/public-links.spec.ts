@@ -45,10 +45,11 @@ async function visitor(browser: Browser, info: TestInfo, baseURL: string): Promi
   return ctx.newPage();
 }
 
-/** The visitor page carries the app's brand mark (#314): the 22 px line folder glyph in front of the name. */
+/** The visitor page carries the app's brand mark (#314): the 22 px app icon (files#431) in front of the name. */
 async function expectBrandMark(v: Page) {
-  const glyph = v.locator('.app-header .app-title .icon-folder.app-logo');
+  const glyph = v.locator('.app-header .app-title img.app-logo');
   await expect(glyph).toBeVisible();
+  await expect(glyph).toHaveAttribute('src', '/icons/icon.svg');
   expect((await glyph.boundingBox())?.width).toBe(22);
   await expect(v.locator('.app-header .app-title')).toHaveText('Files');
 }
@@ -234,5 +235,25 @@ test('the owner edits label, expiry, limit and password of a link, and revokes i
   await expect(v.getByRole('heading', { name: 'This link can’t be opened' })).toBeVisible();
   // The guide's alert banner with a sentence that says what to do (#240).
   await expect(v.getByRole('alert')).toContainText('This link does not exist, or no longer does. Ask the person who sent it to you.');
+  await v.context().close();
+});
+
+// files#426: on a phone the unlock form's field and "Open" button span the page column (DESIGN.md "Public links": "On
+// phone width the page's buttons take the full row and are 44 px high"), not 68 px of 380.
+test('#426: on a phone the locked link page\'s password field and "Open" button take the full row', async ({ page, browser, baseURL }, info) => {
+  test.skip(info.project.name !== 'mobile-chrome', 'phone width');
+  const dir = `link426-${tag(info)}`;
+  const headers = await setup(page, dir, { 'note.txt': 'hello' });
+  const r = await page.request.post('/api/v1/links', { headers, data: { source: 'home', path: `/${dir}/note.txt`, password: 'pw' } });
+  expect(r.status()).toBe(201);
+  const { token } = await r.json();
+  const v = await visitor(browser, info, baseURL!);
+  await v.goto(`/s/${token}`);
+  const column = (await v.locator('main section').boundingBox())!;
+  const field = (await v.getByLabel('Password').boundingBox())!;
+  const open = (await v.getByRole('button', { name: 'Open' }).boundingBox())!;
+  expect(field.width, 'password field').toBeGreaterThanOrEqual(0.9 * column.width);
+  expect(open.width, 'Open button').toBeGreaterThanOrEqual(0.9 * column.width);
+  expect(open.height).toBeGreaterThanOrEqual(44);
   await v.context().close();
 });

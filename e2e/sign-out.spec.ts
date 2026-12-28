@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openPlaces } from './places.ts';
 
-// #222: "Sign out" in the header and in Settings. It ends the session on the server, clears what the browser kept for
+// #222: "Sign out" in Settings (files#432: no longer in the header, see the first test). It ends the session on the server, clears what the browser kept for
 // the member and lands on a signed-out page that never redirects to the login, so the shard's single sign-on (the fake
 // IdP approves every login at once) cannot sign the member in again behind their back.
 const signedOutHeading = (page: Page) => page.getByRole('heading', { level: 1, name: /^(Abgemeldet|Signed out)$/ });
@@ -29,9 +29,10 @@ async function signIn(page: Page) {
 async function expectSignedOut(page: Page) {
   await expect(signedOutHeading(page)).toBeVisible();
   await expect(page).toHaveURL(/\/signed-out$/);
-  // The app's brand mark (#314): the 22 px line folder glyph in front of the name, as in the signed-in header.
-  const glyph = page.locator('.app-header .app-title .icon-folder.app-logo');
+  // The app's brand mark (#314): the 22 px app icon (files#431) in front of the name, as in the signed-in header.
+  const glyph = page.locator('.app-header .app-title img.app-logo');
   await expect(glyph).toBeVisible();
+  await expect(glyph).toHaveAttribute('src', '/icons/icon.svg');
   expect((await glyph.boundingBox())?.width).toBe(22);
   expect((await page.request.get('/api/v1/me')).status()).toBe(401);
   expect(await page.evaluate(() => localStorage.length)).toBe(0);
@@ -55,9 +56,12 @@ async function expectSignedOut(page: Page) {
   await expect(page.getByRole('navigation', { name: /Orte|Places/ })).toHaveCount(0);
 }
 
-test('the header signs out: the session ends, the browser forgets the member and no silent sign-in follows', async ({ page }) => {
+test('#432: the header has no "Sign out"; Settings signs out: the session ends, the browser forgets the member and no silent sign-in follows', async ({ page }) => {
   await signIn(page);
-  await page.getByRole('banner').getByRole('button', { name: /^(Abmelden|Sign out)$/ }).click();
+  await expect(page.getByRole('banner').getByRole('button', { name: /^(Abmelden|Sign out)$/ })).toHaveCount(0);
+  const nav = await openPlaces(page);
+  await nav.getByRole('link', { name: /^(Einstellungen|Settings)$/ }).click();
+  await page.getByRole('main').getByRole('button', { name: /^(Abmelden|Sign out)$/ }).click();
   await expectSignedOut(page);
   // Signing in again is the member's own choice.
   await page.getByRole('link', { name: /^(Anmelden|Sign in)$/ }).click();

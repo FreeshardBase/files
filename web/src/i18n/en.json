@@ -1,5 +1,6 @@
 {
   "app": {
+    "skipToContent": "Skip to content",
     "name": "Files",
     "retry": "Try again",
     "signInAgain": "Sign in again",
@@ -98,7 +99,44 @@
       "heading": "Network drive (WebDAV)",
       "intro": "Connect your storage on the shard as a network drive: in Finder, in Windows Explorer or with other programs. Sign in there with an app password, not with your shard password.",
       "address": "Address",
-      "username": "User name: any name you like. The app password tells the shard who you are."
+      "username": "User name: any name you like. The app password tells the shard who you are.",
+      "guides": {
+        "heading": "Connect on a computer",
+        "windows": {
+          "steps": {
+            "1": "Open File Explorer, right-click “This PC” on the left and choose “Map network drive”.",
+            "2": "Pick a drive letter. Folder: {address}",
+            "3": "Tick “Connect using different credentials” and click “Finish”.",
+            "4": "User name: any name you like. Password: an app password. Tick “Remember my credentials” and click “OK”."
+          },
+          "limits": "Good to know: Windows connects only over HTTPS. File Explorer does not transfer files over 50 MB by default; upload or download larger files here in the web app. The Windows service “WebClient” must be running."
+        },
+        "macos": {
+          "steps": {
+            "1": "Open Finder and choose “Go” → “Connect to Server…” (⌘ K) in the menu bar.",
+            "2": "Server address: {address}. Click “Connect”.",
+            "3": "Choose “Registered User”. Name: any name you like. Password: an app password. Click “Connect”.",
+            "4": "Your storage appears in the Finder sidebar under “Locations”."
+          }
+        },
+        "gnome": {
+          "title": "GNOME Files",
+          "steps": {
+            "1": "Open “Files” and click “Other Locations” on the left.",
+            "2": "At the bottom, under “Connect to Server”, enter {davs} and click “Connect”.",
+            "3": "User name: any name you like. Password: an app password. Click “Connect”."
+          }
+        },
+        "kde": {
+          "title": "KDE Dolphin",
+          "steps": {
+            "1": "Open Dolphin and click into the address bar (Ctrl + L).",
+            "2": "Enter {webdavs} and press Enter.",
+            "3": "User name: any name you like. Password: an app password. Click “OK”."
+          }
+        },
+        "password": "Use an app password for this, not your shard password. You create it below under “App passwords”."
+      }
     }
   },
   "appPasswords": {
@@ -199,6 +237,13 @@
     "trash": "Trash",
     "versions": "Versions",
     "uploads": "Uploads in progress",
+    "legend": {
+      "files": "{size} files",
+      "trash": "{size} in the trash",
+      "other": "{size} versions and uploads",
+      "root": "{label}: {size}",
+      "free": "{size} free"
+    },
     "clouds": "Cloud accounts",
     "noClouds": "You have not connected a cloud account yet.",
     "cloudUsedNoLimit": "{used} used · no limit",
@@ -312,6 +357,7 @@
     "removed": "“{name}” removed from favourites",
     "failedHeading": "The favourite could not be changed:",
     "open": "Open",
+    "openFolder": "Open folder",
     "openLabel": "Open {name}",
     "removeShort": "Remove",
     "removeLabel": "Remove {name} from favourites",
@@ -382,6 +428,7 @@
     "save": "Save",
     "saveSearch": "Save as smart folder",
     "saved": "Smart folder saved",
+    "created": "Smart folder saved. You’ll find it in the sidebar under “{group}”.",
     "renamed": "Smart folder renamed to “{name}”",
     "needsName": "Give the smart folder a name.",
     "needsCriterion": "Fill in at least one field besides the places.",
@@ -393,7 +440,18 @@
     "deleteTitle": "Delete the smart folder?",
     "deleteMessage": "“{name}” will be removed from the sidebar. Its files stay where they are.",
     "empty": "Nothing matches right now.",
-    "more": "There are more matches. Narrow the smart folder to see them."
+    "more": "There are more matches. Narrow the smart folder to see them.",
+    "kind": "Smart folder",
+    "criteria": {
+      "shows": "Shows: {criteria}",
+      "name": "name contains “{text}”",
+      "tag": "tag “{tag}”",
+      "days": "changed in the last {days} day | changed in the last {days} days",
+      "sizeRange": "{min} to {max}",
+      "sizeMin": "at least {min}",
+      "sizeMax": "at most {max}",
+      "allPlaces": "all places"
+    }
   },
   "recent": {
     "title": "Recent",
@@ -420,7 +478,8 @@
   },
   "folder": {
     "empty": "This folder is empty.",
-    "emptyHome": "Nothing here yet. Upload your first files.",
+    "emptyHome": "Nothing here yet. Upload your first files with “Upload” in the toolbar or drag them here.",
+    "emptyUpload": "This folder is empty. Upload files with “Upload” in the toolbar or drag them here.",
     "notFound": "Folder not found",
     "notFoundText": "This folder does not exist, or no longer does.",
     "failed": "The folder can’t be opened",
@@ -443,6 +502,8 @@
     "button": "Upload",
     "files": "Upload files",
     "folderButton": "Upload folder",
+    "menuFiles": "Files…",
+    "menuFolder": "Folder…",
     "done": "“{name}” uploaded",
     "summary": "{done} of {total} uploaded",
     "summarySkipped": "{done} of {total} uploaded, {skipped} skipped",
@@ -666,7 +727,16 @@
   },
   "myShares": {
     "title": "My shares",
+    "new": "New share",
+    "pick": {
+      "title": "What do you want to share?",
+      "path": "Folder",
+      "open": "Open folder “{name}”",
+      "next": "Next",
+      "empty": "This folder is empty."
+    },
     "empty": "You have not shared anything yet. Public links and shares with members you create show up here.",
+    "hint": "Shares with members and public links are made on the file or folder: open its menu ⋮ (or right-click it, or long-press it on a phone) and choose “{action}”.",
     "noLinks": "No public links.",
     "noShares": "Nothing shared with members.",
     "sharesHeading": "Shared with members",
@@ -742,6 +812,7 @@
   "requests": {
     "title": "File requests",
     "intro": "A file request lets anyone with its address send you files into one folder, without seeing what is in it.",
+    "uploadWarning": "Warning: anyone with the link can upload any files to your shard without signing in. Only give it to people you trust.",
     "none": "No file request yet.",
     "new": "New file request",
     "editing": "Edit “{name}”",
@@ -754,9 +825,9 @@
     "expiry": "Expires",
     "expiryHint": "Leave empty for no expiry.",
     "maxFiles": "Maximum number of files",
-    "maxFilesPlaceholder": "Up to {max}",
+    "maxFilesHint": "Leave empty for up to {max} files, at most {perSender} from each sender.",
     "maxSize": "Maximum total size in MB",
-    "limitHint": "Leave the size empty for no limit. A request takes at most {max} files, at most {perSender} from each sender.",
+    "maxSizeHint": "Leave empty for no limit.",
     "password": "Password",
     "passwordHint": "Leave empty for no password.",
     "passwordKeep": "Leave empty to keep the current password.",
@@ -781,7 +852,7 @@
     "showLabel": "Show the files received through {name}",
     "into": "into {where}",
     "received": "no files yet | one file | {count} files",
-    "newFiles": "one new | {count} new",
+    "newFiles": "{count} new | {count} new",
     "pending": "no unfinished upload | one unfinished upload | {count} unfinished uploads",
     "discard": "Discard unfinished",
     "discardLabel": "Discard the unfinished uploads to {name}",
@@ -1103,6 +1174,7 @@
   },
   "archiveImport": {
     "link": "Import an export archive",
+    "nav": "Import archive",
     "title": "Import an export archive",
     "intro": "Bring the files of an iCloud Drive export (privacy.apple.com) or a Google Takeout of Drive onto the shard, or any other ZIP. The parts of a split export land in one tree.",
     "photos": "Photos are not imported here: the photo parts of an export (iCloud Photos, Google Photos) are skipped. Import them in Immich.",
@@ -1185,6 +1257,9 @@
     "key": "Key",
     "action": "Action",
     "closeButton": "Close",
+    "pin": "Pin",
+    "unpin": "Unpin",
+    "pinnedNoRoom": "Pinned: the list stands on the right of the files once the window is wide enough.",
     "keys": {
       "arrows": "↑ ↓",
       "galleryArrows": "← → ↑ ↓",

@@ -68,7 +68,8 @@ test('a link styled as a button is an outline button in a list row, like the but
     await page.emulateMedia({ colorScheme: scheme });
     const dir = await folderWithFile(page, info, 'b1', scheme);
     await openFolder(page, dir);
-    // Starred, the file is listed in Recent ("Open folder", a link) and in Favourites ("Open" link beside "Remove").
+    // Starred, the file is listed in Recent ("Open folder", a link) and in Favourites ("Open folder", a link styled as an
+    // icon button, beside the star button, files#447).
     await menuButton(page, 'ledger.csv').click();
     await page.getByRole('menuitem', { name: /Add to favourites|Zu Favoriten hinzufügen/ }).click();
     await expect(page.getByRole('status')).toContainText(/ledger\.csv/);
@@ -82,13 +83,15 @@ test('a link styled as a button is an outline button in a list row, like the but
 
     await page.goto('/favourites');
     const favRow = page.locator('tbody tr').filter({ hasText: 'ledger.csv' }).filter({ hasText: dir.slice(1) }).first();
-    const openLink = favRow.locator('a.button');
-    const remove = favRow.locator('button.button');
+    const openLink = favRow.locator('a.icon-button');
+    const remove = favRow.locator('button.icon-button');
     await expect(openLink).toBeVisible();
-    await settled(remove, 'border-top-color').toBe(await resolved(page, 'var(--border-control)'));
-    for (const prop of ['border-top-width', 'border-top-color', 'padding-left', 'color']) {
+    await expect(favRow.locator('.button')).toHaveCount(0);
+    for (const prop of ['border-top-width', 'border-top-color', 'padding-left']) {
       await settled(openLink, prop).toBe(await style(remove, prop));
     }
+    // Their line icons are masks in the line tone (the text colour of an icon button draws nothing).
+    await settled(openLink.locator('.icon'), 'background-color').toBe(await style(remove.locator('.icon'), 'background-color'));
     expect((await box(openLink)).height).toBeCloseTo((await box(remove)).height, 0);
     await remove.click();
   }
@@ -101,15 +104,16 @@ test('buttons and list rows answer hover and press; the change is a short transi
     await openFolder(page, dir);
     await page.mouse.move(0, 0);
 
-    // The phone has no upload labels in the toolbar (#245): its neutral button is the selection bar's "Rename", its
-    // forward action the "Upload" menu button.
+    // The desktop's neutral toolbar button is "New folder", its forward action the "Upload" menu button (files#434
+    // part 2). The phone has neither in the toolbar (#245): its neutral button is the selection bar's "Rename", its
+    // forward action the "Upload" menu that also holds "New folder".
     if (mobile(info)) {
       await row(page, 'ledger.csv').getByRole('checkbox').check();
       await page.mouse.move(0, 0); // the selection bar may open under the pointer the check left behind
     }
     const neutral = mobile(info) ? page.locator('.selection-bar .button', { hasText: /^\s*(Umbenennen|Rename)\s*$/ })
-      : page.locator('label.button.upload:not(.primary)');
-    const primary = page.locator(mobile(info) ? '.add-menu .button.primary' : 'label.button.primary.upload');
+      : page.locator('.toolbar-actions .button.new-folder-button:not(.primary)');
+    const primary = page.locator(mobile(info) ? '.add-menu .button.primary' : '.upload-menu .button.primary');
     await expect(neutral).toBeVisible();
     expect(await style(neutral, 'transition-property')).toMatch(/border-color.*background-color|background-color.*border-color/);
     expect(await style(neutral, 'transition-duration')).toMatch(/^0\.15s/);
@@ -297,7 +301,8 @@ test('the share dialog aligns every action row right: Share beside the access ch
 });
 
 test('a plain link is teal without an underline until hovered (#238 B7)', async ({ page }) => {
-  await page.route(/\/api\/v1\/connections(\?|$)/, (r) => r.fulfill({ json: { items: [] } }));
+  // files#434: /migrate shows only where a provider is offered.
+  await page.route(/\/api\/v1\/connections(\?|$)/, (r) => r.fulfill({ json: { items: [], providers: [{ id: 'fake', name: 'Fake Cloud' }] } }));
   for (const scheme of SCHEMES) {
     await page.emulateMedia({ colorScheme: scheme });
     await page.goto('/migrate');
@@ -316,8 +321,8 @@ test('buttons and fields share one height: 36 px, 44 px on the phone (#238 B9)',
   for (const scheme of SCHEMES) {
     await page.emulateMedia({ colorScheme: scheme });
     await page.goto('/home');
-    // On the phone the toolbar's "Upload" is the menu button that stands in for the upload labels (#245).
-    const upload = page.locator(mobile(info) ? '.add-menu .button.primary' : 'label.button.primary.upload');
+    // The toolbar's "Upload" is a menu button, on the phone the one that also holds "New folder" (#245, files#434 part 2).
+    const upload = page.locator(mobile(info) ? '.add-menu .button.primary' : '.upload-menu .button.primary');
     await expect(upload).toBeVisible();
     expect((await box(upload)).height).toBeCloseTo(want, 0);
     const search = page.locator('.search-input');

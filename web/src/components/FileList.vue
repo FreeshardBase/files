@@ -105,9 +105,11 @@ function onKey(e: KeyboardEvent, i: number) {
   e.preventDefault();
   void focusRow(to);
 }
-// Esc in the row's checkbox, where a click on it leaves the focus, clears the selection too (#420); the row takes the focus.
+// The row's checkbox keeps the focus after a click on it: Esc (#420) and the other action keys, Delete above all
+// (files#438), act there as on the row, and the row takes the focus. Space and Enter stay the checkbox's own.
 function onCheckKey(e: KeyboardEvent, i: number) {
-  if (e.key === 'Escape' && onActionKey(e, i)) void focusRow(i);
+  if (e.key === ' ' || e.key === 'Enter') return;
+  if (onActionKey(e, i)) void focusRow(i);
 }
 function onClick(e: MouseEvent, i: number) {
   active.value = i;
@@ -351,6 +353,7 @@ const fileHref = (e: Entry) => downloadHref(props.source, [e]);
               role="cell"
             >
               <button
+                v-if="!source.startsWith('root:')"
                 type="button"
                 class="icon-button star-toggle"
                 tabindex="-1"

@@ -85,13 +85,6 @@ async function unlink() {
       {{ $t('connections.intro') }}
     </p>
     <p
-      class="status"
-      role="status"
-      aria-live="polite"
-    >
-      {{ status }}
-    </p>
-    <p
       v-if="alert"
       role="alert"
     >
@@ -249,5 +242,13 @@ async function unlink() {
       @picked="picked"
       @close="picking = null"
     />
+    <!-- Under the content, as in Favourites (#408): an empty status line above it would push the content down (#423). -->
+    <p
+      class="status"
+      role="status"
+      aria-live="polite"
+    >
+      {{ status }}
+    </p>
   </section>
 </template>

@@ -3,13 +3,14 @@
 // global search. Each group is the folder list: a folder opens itself, a file the preview; download, details (with the
 // tags) and the star are in the item menu. A source that failed or ran out of time says so in its own group, the others
 // still show. "Edit" changes the query, "Rename" the name, "Delete" removes it after a confirmation.
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import type { Entry, SearchGroup, SmartResults } from '@files/shared';
 import { api, ApiFailure } from '../api/client.ts';
 import { downloadHref, folderRoute } from '../api/paths.ts';
 import { useLocations } from '../location.ts';
+import { formatSize, intlLocale } from '../format.ts';
 import type { ItemAction } from '../itemActions.ts';
 import { useConnectionsStore } from '../stores/connections.ts';
 import { useFavouritesStore } from '../stores/favourites.ts';
@@ -25,7 +26,7 @@ import RowSkeleton from '../components/RowSkeleton.vue';
 import StateAlert from '../components/StateAlert.vue';
 import ActionToast, { type Toast } from '../components/ActionToast.vue';
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const route = useRoute(); const router = useRouter();
 const store = useSmartFoldersStore();
 const favourites = useFavouritesStore();
@@ -52,11 +53,53 @@ async function load() {
     if (mine === seq) { error.value = e; groups.value = null; }
   }
 }
+// Scrolls only the sidebar so that the current smart folder's entry is in view; the page and the open view stay where
+// they are (files#442). On the phone the places are collapsed and the toast alone says where it is.
+function revealInSidebar() {
+  const entry = document.querySelector('.nav-smart.active');
+  const nav = entry?.closest('.app-nav');
+  if (!(entry instanceof HTMLElement) || !(nav instanceof HTMLElement) || entry.offsetParent === null) return;
+  const n = nav.getBoundingClientRect();
+  const e = entry.getBoundingClientRect();
+  const top = Math.max(n.top, 0);
+  const bottom = Math.min(n.bottom, window.innerHeight);
+  if (e.bottom > bottom) nav.scrollTop += e.bottom - bottom;
+  else if (e.top < top) nav.scrollTop -= top - e.top;
+}
 watch(id, () => {
   groups.value = null; selected.value = {}; toast.value = null;
   if (!store.loaded) void store.load();
   void load();
+  // Just saved from the search (files#442): say where it is and bring its (current) sidebar entry into view.
+  if (store.takeJustCreated(id.value)) {
+    say(t('smart.created', { group: t('nav.groups.collections') }));
+    void nextTick(revealInSidebar);
+  }
 }, { immediate: true });
+
+// What the folder shows (files#442), from its saved query only: set criteria, joined by " · ". Values are the
+// member's text and are only interpolated, never rendered as HTML. An unknown connection is left out.
+const criteria = computed(() => {
+  const q = folder.value?.query;
+  if (!q) return '';
+  const size = (n: number) => formatSize(n, intlLocale(locale.value));
+  const parts: string[] = [];
+  if (q.name !== undefined) parts.push(t('smart.criteria.name', { text: q.name }));
+  if (q.types) parts.push(q.types.map((x) => t(`smart.type.${x}`)).join(', '));
+  if (q.tag !== undefined) parts.push(t('smart.criteria.tag', { tag: q.tag }));
+  if (q.modifiedWithinDays !== undefined) {
+    parts.push(t('smart.criteria.days', { days: q.modifiedWithinDays }, q.modifiedWithinDays));
+  }
+  if (q.sizeMin !== undefined && q.sizeMax !== undefined) {
+    parts.push(t('smart.criteria.sizeRange', { min: size(q.sizeMin), max: size(q.sizeMax) }));
+  } else if (q.sizeMin !== undefined) parts.push(t('smart.criteria.sizeMin', { min: size(q.sizeMin) }));
+  else if (q.sizeMax !== undefined) parts.push(t('smart.criteria.sizeMax', { max: size(q.sizeMax) }));
+  const places = q.sources
+    ? q.sources.filter((s) => s === 'home' || connections.bySource(s)).map((s) => sourceLabel(s))
+    : [];
+  parts.push(places.length ? places.join(', ') : t('smart.criteria.allPlaces'));
+  return t('smart.criteria.shows', { criteria: parts.join(' · ') });
+});
 
 const missing = computed(() => error.value?.code === 'NOT_FOUND' || (store.loaded && !store.error && !folder.value));
 const empty = computed(() => groups.value !== null && groups.value.every((g) => g.items.length === 0 && !g.error));
@@ -142,12 +185,22 @@ async function remove() {
     </StateAlert>
     <template v-else>
       <div class="toolbar">
-        <h1
-          class="view-title"
-          tabindex="-1"
-        >
-          {{ folder?.name ?? '' }}
-        </h1>
+        <div class="smart-title">
+          <p class="fs-label smart-kind">
+            <span
+              class="icon icon-smart-folder"
+              aria-hidden="true"
+            />
+            {{ $t('smart.kind') }}
+          </p>
+          <h1
+            class="view-title"
+            tabindex="-1"
+            :aria-describedby="folder ? 'smart-criteria' : undefined"
+          >
+            {{ folder?.name ?? '' }}
+          </h1>
+        </div>
         <div
           v-if="folder"
           class="toolbar-actions"
@@ -175,6 +228,13 @@ async function remove() {
           </button>
         </div>
       </div>
+      <p
+        v-if="folder"
+        id="smart-criteria"
+        class="smart-criteria"
+      >
+        {{ criteria }}
+      </p>
       <p
         v-if="error"
         role="alert"

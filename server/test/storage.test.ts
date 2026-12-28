@@ -273,6 +273,62 @@ describe('overview (#156)', () => {
   });
 });
 
+// files#439 (factory #478): the overview says how much the member may still store, the smaller of the rest of their quota
+// and the disk's bytes above the reserve. That one figure is all a member learns about the disk: not its size, not its
+// free bytes, not the reserve (those stay the admin's, #320). The disk comes from a fake free-space provider.
+describe('free space in the overview (#478)', () => {
+  const MiB = 1024 ** 2;
+  // A 100 MiB volume with 30 MiB free and a 10 MiB reserve: 20 MiB may still be written on the shard.
+  const disk = { total: 100 * MiB, free: 30 * MiB };
+  let t: TestApp; let admin: S; let member: S; let root: string;
+  beforeAll(async () => {
+    t = await startTestApp({ FILES_DISK_RESERVE: '10MiB' }, undefined, undefined, { diskSpace: async () => ({ ...disk }) });
+    admin = await signIn(t, 'testuser');
+    member = await signIn(t, 'member');
+    root = homeRoot(t.config.dataDir, member.id);
+    mkdirSync(root, { recursive: true });
+    writeFileSync(join(root, 'three.bin'), Buffer.alloc(3 * MB));
+  });
+  afterAll(async () => { await t.close(); });
+  beforeEach(async () => {
+    disk.free = 30 * MiB;
+    expect((await as(t, admin, 'PUT', `/api/v1/admin/members/${member.id}/quota`, { quotaBytes: null })).statusCode).toBe(200);
+  });
+  const overview = async () => {
+    const r = await as(t, member, 'GET', '/api/v1/storage');
+    expect(r.statusCode, r.body).toBe(200);
+    return r;
+  };
+
+  it('without a quota, free is what the disk has left above the reserve', async () => {
+    const home = (await overview()).json().home;
+    expect(home.quota).toBeNull();
+    expect(home.free).toBe(20 * MiB);
+  });
+
+  it('with a quota, free is the smaller of the quota\'s rest and the disk\'s', async () => {
+    expect((await as(t, admin, 'PUT', `/api/v1/admin/members/${member.id}/quota`, { quotaBytes: 10 * MB })).statusCode).toBe(200);
+    expect((await overview()).json().home.free).toBe(7 * MB); // 10 MB quota, 3 MB stored, the disk has 20 MiB
+    expect((await as(t, admin, 'PUT', `/api/v1/admin/members/${member.id}/quota`, { quotaBytes: 1000 * MB })).statusCode).toBe(200);
+    expect((await overview()).json().home.free).toBe(20 * MiB); // now the disk is the tighter limit
+  });
+
+  it('is 0, never negative, once the disk is down to the reserve', async () => {
+    disk.free = 4 * MiB;
+    expect((await overview()).json().home.free).toBe(0);
+  });
+
+  it('gives a member no other disk figure: not the size, the free bytes or the reserve', async () => {
+    const r = await overview();
+    const body = r.json();
+    expect(Object.keys(body).sort()).toEqual(['connections', 'home']);
+    expect(Object.keys(body.home).sort()).toEqual(['free', 'largest', 'quota', 'usage']);
+    expect(Object.keys(body.home.usage).sort()).toEqual(['files', 'total', 'trash', 'uploads', 'versions']);
+    for (const secret of [disk.total, disk.free, 10 * MiB]) expect(r.body).not.toContain(String(secret));
+    expect((await as(t, member, 'GET', '/api/v1/admin/disk')).statusCode).toBe(403);
+  });
+});
+
 // #197: parallel writes reserve their bytes, so together they never take more than the quota leaves.
 describe('quota under concurrent writes (#197)', () => {
   let t: TestApp; let admin: S; let member: S; let root: string; let davPw: string;

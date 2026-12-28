@@ -10,6 +10,7 @@ import SmartFolderDialog from './SmartFolderDialog.vue';
 import { useSearchStore } from '../stores/search.ts';
 import { folderRoute } from '../api/paths.ts';
 import { useConnectionsStore } from '../stores/connections.ts';
+import { useSmartFoldersStore } from '../stores/smartFolders.ts';
 import { parentOf, useLocations } from '../location.ts';
 
 const DEBOUNCE_MS = 200;
@@ -91,9 +92,12 @@ function saveAsSmart() {
   open.value = false; active.value = -1;
   saving.value = { name: q, query: { name: q } };
 }
+// Its page then says where the new folder is in the sidebar (files#442), only this once, not on a reload.
+const smartFolders = useSmartFoldersStore();
 function onSaved(f: SmartFolder) {
   saving.value = null;
   text.value = ''; search.clear();
+  smartFolders.justCreated = f.id;
   void router.push(`/smart/${f.id}`);
 }
 

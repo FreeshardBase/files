@@ -1,7 +1,9 @@
 <script setup lang="ts">
-// The member's favourites (#155) across their sources, in the order they were starred. A folder opens itself, a file
-// opens its folder with the file selected. A favourite whose source is gone (an unlinked connection, a revoked share) is
-// shown as unavailable and can only be removed.
+// The member's favourites (#155) across their sources, in the order they were starred. The name opens it: a folder
+// opens itself, a file its folder with the file selected. "Open folder" beside the location opens the folder a favourite
+// is in, file or folder, with it selected (files#447). The filled star removes the favourite, never the item, as the
+// star does everywhere else. A favourite whose source is gone (an unlinked connection, a revoked share) is shown as
+// unavailable and can only be removed.
 import { onMounted, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { Favourite } from '@files/shared';
@@ -26,6 +28,8 @@ const thumbFailed = reactive(new Set<number>());
 const location = (f: Favourite) => folderLabel(f.source, parentOf(f.path));
 const target = (f: Favourite) => f.type === 'directory' ? folderRoute(f.source, f.path)
   : { path: folderRoute(f.source, parentOf(f.path)), query: { select: f.path } };
+// The folder the favourite is in, with the favourite selected and focused (`?select=`, as from Recent), for a folder too.
+const folderOf = (f: Favourite) => ({ path: folderRoute(f.source, parentOf(f.path)), query: { select: f.path } });
 
 async function remove(f: Favourite) {
   failure.value = '';
@@ -113,35 +117,55 @@ async function remove(f: Favourite) {
                 :class="f.type === 'directory' ? 'icon-folder' : 'icon-file'"
                 aria-hidden="true"
               />
-              <NameText :name="f.name" />
+              <RouterLink
+                v-if="f.available"
+                :to="target(f)"
+              >
+                <NameText :name="f.name" />
+              </RouterLink>
+              <NameText
+                v-else
+                :name="f.name"
+              />
             </div>
           </td>
           <td class="origin">
-            <span
-              class="origin-text"
-              :title="location(f)"
-            >{{ location(f) }}</span>
+            <div class="origin-line">
+              <span
+                class="origin-text"
+                :title="location(f)"
+              >{{ location(f) }}</span>
+              <!-- In the tab order (no tabindex=-1 as on the folder list's star): here the row has no keyboard of its own. -->
+              <RouterLink
+                v-if="f.available"
+                class="icon-button open-folder"
+                :to="folderOf(f)"
+                :aria-label="$t('favourites.openFolder')"
+                :title="$t('favourites.openFolder')"
+              >
+                <span
+                  class="icon icon-folder"
+                  aria-hidden="true"
+                />
+              </RouterLink>
+            </div>
             <span
               v-if="!f.available"
               class="favourite-unavailable"
             >{{ $t('favourites.unavailable') }}</span>
           </td>
           <td class="actions">
-            <RouterLink
-              v-if="f.available"
-              class="button"
-              :to="target(f)"
-              :aria-label="$t('favourites.openLabel', { name: f.name })"
-            >
-              {{ $t('favourites.open') }}
-            </RouterLink>
             <button
               type="button"
-              class="button"
-              :aria-label="$t('favourites.removeLabel', { name: f.name })"
+              class="icon-button star-toggle"
+              :aria-label="$t('favourites.remove')"
+              :title="$t('favourites.remove')"
               @click="remove(f)"
             >
-              {{ $t('favourites.removeShort') }}
+              <span
+                class="icon icon-star-filled"
+                aria-hidden="true"
+              />
             </button>
           </td>
         </tr>

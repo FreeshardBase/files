@@ -37,6 +37,10 @@ export const pageThumb = (e: Pick<Entry, 'mime'>): 'true' | undefined =>
 export const thumbnailHref = (source: string, e: Pick<Entry, 'path' | 'modified'>, size: ThumbSize): string =>
   `${sourceApi(source)}/thumbnail?path=${encodeURIComponent(e.path)}&size=${size}&v=${encodeURIComponent(e.modified ?? '')}`;
 
+/** The thumbnail of a file in the trash (files#438); `v` (the deletion time) as in `thumbnailHref`. */
+export const trashThumbnailHref = (e: { id: string; deletedAt: string }, size: ThumbSize): string =>
+  `/api/v1/trash/thumbnail?id=${encodeURIComponent(e.id)}&size=${size}&v=${encodeURIComponent(e.deletedAt)}`;
+
 /** URL the viewers load: the content route without `download=1`, inline for the allowlist. */
 export const contentHref = (source: string, path: string): string => `${sourceApi(source)}/content?path=${encodeURIComponent(path)}`;
 

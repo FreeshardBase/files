@@ -62,9 +62,10 @@ test('an anonymous visitor uploads two files; the owner sees the badge, the file
   const v = await visitor(browser, info, baseURL!);
   await v.goto(address);
   await expect(v.getByTestId('request-title')).toHaveText(title);
-  // The app's brand mark (#314): the 22 px line folder glyph in front of the name, as in the signed-in header.
-  const glyph = v.locator('.app-header .app-title .icon-folder.app-logo');
+  // The app's brand mark (#314): the 22 px app icon (files#431) in front of the name, as in the signed-in header.
+  const glyph = v.locator('.app-header .app-title img.app-logo');
   await expect(glyph).toBeVisible();
+  await expect(glyph).toHaveAttribute('src', '/icons/icon.svg');
   expect((await glyph.boundingBox())?.width).toBe(22);
   await expect(v.locator('.app-header .app-title')).toHaveText('Files');
   await expect(v.getByText('You have not sent any files yet.')).toBeVisible();
@@ -195,8 +196,8 @@ test('#401: a request without a file limit shows the ceiling to the owner and th
   await expect(d).toBeVisible();
   const files = d.getByLabel(/Höchstens so viele Dateien|Maximum number of files/);
   await expect(files).toHaveValue('');
-  await expect(files).toHaveAttribute('placeholder', /^(Bis zu 1\.000|Up to 1,000)$/);
-  await expect(d).toContainText(/(höchstens 1\.000 Dateien an, höchstens 100 von jeder Person|at most 1,000 files, at most 100 from each sender)/);
+  // The ceiling is a hint under the field since files#425, no longer a placeholder (that is the #425 test below).
+  await expect(d).toContainText(/(1\.000 Dateien(?: an)?, höchstens 100 von jeder Person|1,000 files, at most 100 from each sender)/);
   await page.keyboard.press('Escape');
   await expect(d).toHaveCount(0);
   const dir = `request-ceiling-${tag(info)}`;
@@ -358,4 +359,167 @@ test('a received file in the Files dialog opens the request\'s folder with it se
   await expect(page).toHaveURL(new RegExp(`/home/${encodeURIComponent(dir)}$`));
   await expect(row('Anderes.txt')).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+// files#427: one new file reads as a figure like two, "1 neu" and not "eine neu", in de-du, de-sie and en.
+test('#427: a request\'s badge counts one new file as "1 neu" / "1 new" in every locale', async ({ page, browser, baseURL }, info) => {
+  const dir = `request427-${tag(info)}`;
+  await setup(page, dir);
+  const title = `One ${tag(info)}`;
+  const address = await createRequest(page, dir, title);
+  const v = await visitor(browser, info, baseURL!);
+  await v.goto(address);
+  await v.getByTestId('request-picker').setInputFiles([{ name: 'beleg.pdf', mimeType: 'application/pdf', buffer: Buffer.from('one') }]);
+  await expect(v.getByRole('list', { name: 'Your files' }).getByRole('listitem').filter({ hasText: 'beleg.pdf' })).toContainText('Sent');
+  await v.context().close();
+
+  const { csrfToken } = await (await page.request.get('/api/v1/me')).json();
+  const headers = { 'x-csrf-token': csrfToken, origin: new URL(page.url()).origin };
+  const putLocale = async (locale: 'de-du' | 'de-sie' | 'en' | null) => {
+    const r = await page.request.put('/api/v1/settings', { data: { locale, theme: 'system' }, headers });
+    expect(r.status(), await r.text()).toBe(200);
+  };
+  try {
+    for (const [locale, want] of [['de-du', '1 neu'], ['de-sie', '1 neu'], ['en', '1 new']] as const) {
+      await putLocale(locale);
+      await page.goto('/requests');
+      const item = page.getByRole('list', { name: /Dateianfragen|File requests/ }).getByRole('listitem').filter({ hasText: title });
+      await expect(item.locator('.request-badge'), locale).toHaveText(want);
+    }
+  } finally {
+    await putLocale(null);
+  }
+});
+
+// files#425: the file limit is a hint under its own field (DESIGN.md "Fields": never in the placeholder), referenced by
+// aria-describedby; the size field's hint speaks only about the size.
+test('#425: the file limit is a hint under the files field, not a placeholder', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('navigation', { name: /Pfad|Path/ })).toBeVisible();
+  await openRequests(page);
+  await page.getByRole('button', { name: /Neue Dateianfrage|New file request/ }).click();
+  const d = page.getByRole('dialog', { name: /Neue Dateianfrage|New file request/ });
+  await expect(d).toBeVisible();
+  const files = d.getByLabel(/Höchstens so viele Dateien|Maximum number of files/);
+  expect(await files.getAttribute('placeholder') ?? '').toBe('');
+  const filesHintId = await files.getAttribute('aria-describedby');
+  expect(filesHintId).toBeTruthy();
+  const filesHint = d.locator(`[id="${filesHintId}"]`);
+  await expect(filesHint).toBeVisible();
+  await expect(filesHint).toContainText(/1\.000|1,000/);
+  // Directly after the input, in the files field.
+  expect(await files.evaluate((el) => el.nextElementSibling?.id ?? '')).toBe(filesHintId);
+  const size = d.getByLabel(/Höchstens so viel Speicher in MB|Maximum total size in MB/);
+  const sizeHintId = await size.getAttribute('aria-describedby');
+  expect(sizeHintId).toBeTruthy();
+  expect(sizeHintId).not.toBe(filesHintId);
+  await expect(d.locator(`[id="${sizeHintId}"]`)).not.toContainText(/1\.000|1,000/);
+  await page.keyboard.press('Escape');
+  await expect(d).toHaveCount(0);
+});
+
+// files#426: on a phone the unlock form's field and "Open" button span the page column (DESIGN.md "Public links": "On
+// phone width the page's buttons take the full row and are 44 px high"), not 68 px of 380.
+test('#426: on a phone the locked file request page\'s password field and "Open" button take the full row', async ({ page, browser, baseURL }, info) => {
+  test.skip(info.project.name !== 'mobile-chrome', 'phone width');
+  const dir = `request426-${tag(info)}`;
+  await setup(page, dir);
+  const headers = await apiHeaders(page);
+  const r = await page.request.post('/api/v1/requests', { headers, data: { source: 'home', path: `/${dir}`, label: `Locked ${tag(info)}`, password: 'pw' } });
+  expect(r.status(), await r.text()).toBe(201);
+  const { token } = await r.json();
+  try {
+    const v = await visitor(browser, info, baseURL!);
+    await v.goto(`/r/${token}`);
+    const column = (await v.locator('main section').boundingBox())!;
+    const field = (await v.getByLabel('Password').boundingBox())!;
+    const open = (await v.getByRole('button', { name: 'Open' }).boundingBox())!;
+    expect(field.width, 'password field').toBeGreaterThanOrEqual(0.9 * column.width);
+    expect(open.width, 'Open button').toBeGreaterThanOrEqual(0.9 * column.width);
+    expect(open.height).toBeGreaterThanOrEqual(44);
+    await v.context().close();
+  } finally {
+    await cleanUp(page, dir);
+  }
+});
+
+// files#390: in the Files dialog of a request, a received file's facts (pill, size, sender, date) sit on their own muted
+// line under the name, indented to the name's text (DESIGN.md "Stacked rows"); the date never wraps back under the icon.
+test('#390: a received file\'s date sits under its name, never under the icon, and the dates line up', async ({ page, browser, baseURL }, info) => {
+  const dir = `request390-${tag(info)}`;
+  await setup(page, dir);
+  const title = `Received ${tag(info)}`;
+  const headers = await apiHeaders(page);
+  const r = await page.request.post('/api/v1/requests', { headers, data: { source: 'home', path: `/${dir}`, label: title, askName: true } });
+  expect(r.status(), await r.text()).toBe(201);
+  const { token } = await r.json();
+  try {
+    const v = await visitor(browser, info, baseURL!);
+    await v.goto(`/r/${token}`);
+    await v.getByLabel('Your name (optional)').fill('Test User');
+    // Same content length, so both rows' size reads the same and only the name's length differs.
+    const names = ['Rechnung Oktober 2026 für Test User.pdf', 'Beleg.txt'];
+    await v.getByTestId('request-picker').setInputFiles(names.map((name) => ({ name, mimeType: 'application/octet-stream', buffer: Buffer.from('twelve bytes') })));
+    const yours = v.getByRole('list', { name: 'Your files' });
+    for (const name of names) await expect(yours.getByRole('listitem').filter({ hasText: name })).toContainText('Sent');
+    await v.context().close();
+
+    await page.goto('/requests');
+    const item = page.getByRole('list', { name: /Dateianfragen|File requests/ }).getByRole('listitem').filter({ hasText: title });
+    await item.getByRole('button', { name: new RegExp(`(Dateien anzeigen, die über ${escape(title)}|Show the files received through ${escape(title)})`) }).click();
+    const files = page.getByRole('dialog', { name: new RegExp(escape(title)) });
+    await expect(files.getByRole('listitem')).toHaveCount(2);
+    const dateXs: number[] = [];
+    for (const name of names) {
+      const row = files.getByRole('listitem').filter({ hasText: name });
+      const link = (await row.getByRole('link', { name, exact: true }).boundingBox())!;
+      const icon = (await row.locator('.icon-file').boundingBox())!;
+      const date = (await row.locator('.share-level').last().boundingBox())!;
+      expect(date.x, `${name}: date starts at the name's text`).toBeGreaterThanOrEqual(link.x - 0.5);
+      expect(date.x, `${name}: date is not under the icon`).toBeGreaterThanOrEqual(icon.x + icon.width);
+      expect(date.y, `${name}: facts on the line under the name`).toBeGreaterThanOrEqual(link.y + link.height - 0.5);
+      dateXs.push(date.x);
+    }
+    expect(Math.abs(dateXs[0] - dateXs[1]), 'the dates line up').toBeLessThanOrEqual(0.5);
+  } finally {
+    await cleanUp(page, dir);
+  }
+});
+
+// factory #467 (files#437): /r/ is public on the shard, so the dialog that makes a request link says, before the link
+// exists, that anyone who has it can upload any files without signing in; in de-du, de-sie and en, and the create
+// button points to it for screen readers.
+test('#467: the new file request dialog warns that anyone with the link can upload any files, in every locale', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('navigation', { name: /Pfad|Path/ })).toBeVisible();
+  const { csrfToken } = await (await page.request.get('/api/v1/me')).json();
+  const headers = { 'x-csrf-token': csrfToken, origin: new URL(page.url()).origin };
+  const putLocale = async (locale: 'de-du' | 'de-sie' | 'en' | null) => {
+    const r = await page.request.put('/api/v1/settings', { data: { locale, theme: 'system' }, headers });
+    expect(r.status(), await r.text()).toBe(200);
+  };
+  const want = {
+    'de-du': /^Achtung: Jede Person, die den Link hat, kann ohne Anmeldung beliebige Dateien auf deinen Shard hochladen\..*\bdu\b/,
+    'de-sie': /^Achtung: Jede Person, die den Link hat, kann ohne Anmeldung beliebige Dateien auf Ihren Shard hochladen\..*\bSie\b/,
+    en: /^Warning: anyone with the link can upload any files to your shard without signing in\./,
+  } as const;
+  try {
+    for (const locale of ['de-du', 'de-sie', 'en'] as const) {
+      await putLocale(locale);
+      await page.goto('/requests');
+      await page.getByRole('button', { name: /Neue Dateianfrage|New file request/ }).click();
+      const d = page.getByRole('dialog', { name: /Neue Dateianfrage|New file request/ });
+      await expect(d).toBeVisible();
+      const warning = d.getByTestId('request-upload-warning');
+      await expect(warning, locale).toBeVisible();
+      expect((await warning.innerText()).trim(), locale).toMatch(want[locale]);
+      const id = await warning.getAttribute('id');
+      expect(id).toBeTruthy();
+      await expect(d.getByRole('button', { name: /^(Anfrage erstellen|Create request)$/ })).toHaveAttribute('aria-describedby', id!);
+      await page.keyboard.press('Escape');
+      await expect(d).toHaveCount(0);
+    }
+  } finally {
+    await putLocale(null);
+  }
 });

@@ -293,6 +293,22 @@ describe('password (#104)', () => {
     expect((await unlock(ls[5]!.token, 'pw', '203.0.113.51')).statusCode).toBe(204);
   });
 
+  // files#443: an IPv6 address counts as its /64 here too, like sign-in and request uploads (#401): whoever holds a /64
+  // cannot reset the count of wrong passwords by switching to the next address in it.
+  it('per address (files#443): wrong passwords from an IPv6 /64 count together across links; another /64 is not blocked', async () => {
+    const dir = await folder({ 'a.txt': 'alpha' });
+    const ls = [];
+    for (let i = 0; i < 5; i++) ls.push(await link(`${dir}/a.txt`, { password: 'pw' }));
+    for (const l of ls.slice(0, 4)) {
+      for (let i = 0; i < 5; i++) expect((await unlock(l.token, 'nope', '2001:db8::1')).json()).toEqual({ code: 'PASSWORD_WRONG' });
+    }
+    const next = await unlock(ls[4]!.token, 'nope', '2001:db8::2');
+    expect(next.statusCode, next.body).toBe(429);
+    expect(next.json()).toEqual({ code: 'TOO_MANY_ATTEMPTS' });
+    expect(Number(next.headers['retry-after'])).toBeGreaterThan(0);
+    expect((await unlock(ls[4]!.token, 'pw', '2001:db8:0:1::1')).statusCode).toBe(204);
+  });
+
   const codeOf = (r: { statusCode: number; json: () => { code: string } }) => (r.statusCode === 204 ? 'UNLOCKED' : r.json().code);
   // #196: the check and the count are one step. Without that, a burst all passes the check before argon2 has settled a
   // single guess, and any number of guesses get through.

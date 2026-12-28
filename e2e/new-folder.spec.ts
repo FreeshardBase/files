@@ -9,14 +9,16 @@ const row = (page: Page, name: string): Locator =>
   page.locator('tbody tr', { has: page.locator('.name').getByText(name, { exact: true }) });
 const names = (page: Page) => page.locator('tbody tr .name').allInnerTexts();
 const newFolderButton = (page: Page) => page.getByRole('button', { name: /^(Neuer Ordner|New folder)$/ });
-// On the phone "New folder" is in the toolbar's Upload menu (#245).
+// On the phone "New folder" is in the toolbar's Upload menu (#245); the desktop has its own button next to the
+// "Upload" menu, which has no "New folder" (#434b).
 const addMenu = (page: Page) => page.getByRole('button', { name: /^(Hochladen|Upload)$/ }).and(page.locator('[aria-haspopup="menu"]'));
 async function openNewFolder(page: Page) {
-  await expect(addMenu(page).or(newFolderButton(page))).toBeVisible();
-  if (await addMenu(page).isVisible()) {
+  await expect(newFolderButton(page).or(addMenu(page)).first()).toBeVisible();
+  if (await newFolderButton(page).isVisible()) await newFolderButton(page).click();
+  else {
     await addMenu(page).click();
     await page.getByRole('menuitem', { name: /^(Neuer Ordner|New folder)$/ }).click();
-  } else await newFolderButton(page).click();
+  }
 }
 const newFolderDialog = (page: Page) => page.getByRole('dialog', { name: /Neuer Ordner|New folder/ });
 const focusedRowName = (page: Page) => page.evaluate(() => document.activeElement?.closest('tr')?.querySelector('.name')?.textContent?.trim());

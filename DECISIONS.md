@@ -104,7 +104,7 @@ The SPA always sends `onCollision=fail` first. `LocalBackend.write` now answers 
 
 The first "keep both" name is `name (1).ext`, as the issue states, not `(2)` as before. Nothing has been deployed, so nothing depends on the old numbering. The dialog shows the name from the server's `params`, because the server decides which entry conflicts.
 
-`<AppDialog>` is open while it is mounted. It makes every other child of `<body>` `inert`, sets `overflow: hidden` on `<html>`, traps Tab, and restores focus on unmount to `returnFocus` (for an upload, the upload button's input) or to the element focused before. It uses no native `<dialog>`, because `showModal()` lets Tab leave into the browser chrome and it would be a second code path to keep accessible. The lint config bans `role="dialog"`/`alertdialog`, a bound `:role` and `<dialog>` outside `AppDialog.vue`.
+`<AppDialog>` is open while it is mounted. It makes every other child of `<body>` `inert`, sets `overflow: hidden` on `<html>`, traps Tab, and restores focus on unmount to `returnFocus` (for an upload, the toolbar's "Upload" menu button) or to the element focused before. It uses no native `<dialog>`, because `showModal()` lets Tab leave into the browser chrome and it would be a second code path to keep accessible. The lint config bans `role="dialog"`/`alertdialog`, a bound `:role` and `<dialog>` outside `AppDialog.vue`.
 
 ## 2026-10-15: rename, move, copy and delete in the home (#137)
 
@@ -434,7 +434,7 @@ Admin. The admin is the role from the OIDC claim (`FILES_OIDC_ROLE_CLAIM`/`FILES
 
 Entry. A number plus a unit, MB or GB, in powers of 1000 like every size the app shows (`format.ts`), so "50 MB" entered is "50 MB" displayed. Decimals with a point or a comma are accepted; anything else, or a negative number, is marked invalid in the form and not sent. No confirmation: setting or removing a quota loses nothing.
 
-Without a quota. The overview shows "used · no quota" and the breakdown, but no bar, because a bar needs a limit. With a quota the bar turns red from 90 %.
+Without a quota. The overview shows "used · no quota" and the breakdown, but no bar, because a bar needs a limit. With a quota the bar turns red from 90 %. (Superseded by files#439, see "2026-12-23: The member's bar by kind and their free space": the limit is now what the member may still store, so the bar shows without a quota too.)
 
 Not in this issue: per-member version caps (they stay configuration, #154), a shard-wide default quota for new members, notifications when a member nears the quota, and the share or upload target's quota for uploads into another member's share (#152).
 
@@ -1416,3 +1416,102 @@ Decision: every delete of a cloud item through the app (sources route, duplicate
 Why: the issue sets the home's behaviour as the target. The provider has no transaction to share with the rows, so they follow right after the provider call, as favourites and tags already do (#155, #212). If the process dies in between, the rows stay live, but the stat guard still keeps every write from recreating the path. The guard costs one extra stat per write through a cloud share or request and also covers renames and deletes made at the provider, which the app never sees. Reads keep answering 404 for an item renamed elsewhere (#208). On Drive a rename shows only after the 30 s path cache, so for that long a write can still land in the renamed folder under its new name, but it never recreates the old path. A version restore through a share is a write too (Dropbox restores a deleted file at its path) and gets the same check.
 
 Left open: a cloud "replace" (a move or copy onto a shared item, or a transfer with replace) trashes the old item at the provider without orphaning its rows, so the share then shows the new item. Only the owner can do that to their own item, or an edit grantee beneath a folder they may already change, so no one gains access (#208's rule for an item placed at the path). A delete whose path differs from the row's path only in case (Dropbox ignores case) orphans nothing, but the stat check still stops every write.
+
+## 2026-12-28: A received file's facts on their own line under the name (#390, factory #531)
+
+Question: in the Files dialog of a file request, the facts (the "New" pill, size, sender, date) wrapped wherever the line was full, so a long name put the date under the file icon while a short one kept it on the first line. Where do the facts go?
+
+Decision: a row is a two-column grid, icon | name. The facts keep their order ("New", size, "from …", date) in `.received-facts`, a muted line in the name's column, so nothing wraps back under the icon. DESIGN.md's file request paragraph says so. The dates line up when the facts before them are equally wide; a fixed slot for the size with the figures first, as files#400 proposes, is left to that pull request.
+
+Why: the release pull request carries the app code of the factory's release patch set unchanged (factory #531), so the order is not changed here. Figures first changes the line once more and gets its own review in files#400.
+
+## 2026-12-17: The preview reads like an image viewer (files#435, factory #470)
+
+Previous and Next are chevron icon buttons (their names stay `preview.previous`/`preview.next` via `aria-label`), Close is the X in the head (`closeLabel`, as in the details drawer, #242), and Download carries the download icon before its text. The text button "Close" is gone, so there is only one control of that name; the initial focus now starts on the title, like the drawer's. A click outside the content closes: on the scrim and on the empty room of the image/video well, both through the same close as Esc, so the focus returns to the row of the file shown last (#142).
+
+Why: the UAT walkthrough of 1.0.0 expected the controls of every image viewer. Closing on the scrim is an opt-in prop of `AppDialog` (`closeOnScrim`), used only by the preview: the collision dialog keeps its inert scrim, so a stray tap still cannot skip a file. A close needs press and release on the scrim (or the well) itself, so selecting text and letting go outside the sheet does not close. Text, Markdown and PDF close only on the scrim, so their text stays selectable.
+
+## 2026-12-17: Delete from a ticked checkbox; thumbnails in the trash (files#438, factory #468)
+
+Question: after ticking files with their checkboxes, Delete did nothing: the click leaves the focus in the checkbox, and the row's key handler ignores keys from its own controls, while the checkbox passed on only Esc (#420). And the trash showed every file with its line icon: its bytes lie under the reserved `.files/trash/<id>`, which the sources' thumbnail route cannot address, and the thumbnail was dropped when the file went to the trash.
+
+Decision: the row's and the tile's checkbox pass every action key of `onActionKey` on (Delete, F2, Ctrl+C/X/V/A, Shift+M/C, Esc, the menu key), except Space and Enter, which stay the checkbox's own; the row or tile then takes the focus. Delete still moves without asking. The trash gets `GET /api/v1/trash/thumbnail?id=&size=` on the caller's home: only the caller's own row, only a file (a folder is `NO_THUMBNAIL`), its bytes through `resolveInRoot`, the type from the original name, the same cache and generators as `thumbnail` under the key `/.files/trash/<id>`, answered like the sources route. `TrashItem` carries an optional `mime` so the SPA decides with `hasThumbnail` as in the list. A restore and every purge (single, empty, expiry, which now gets the thumbnail cache) drop that key.
+
+Why: a mouse user selects with the checkbox, so the keys must work where the focus is; Space and Enter belong to the control itself. Opening `.files/trash` to the sources route would expose the reserved area to every source route; keeping the dropped thumbnail and rekeying it would reach into the delete transaction and the cache's eviction for the same result. A thumbnail of something deleted for good must not stay in the cache.
+
+## 2026-12-18: Where shares are made; one card per public link (files#436)
+
+Question: "My shares" did not say how to make a share, and in the share dialog the parts of one public link (label, facts, address, buttons) ran into the next link's. The issue names the menu entry "Teilen".
+
+Decision: "My shares" has one muted sentence under its title in both states (empty and filled): shares and public links are made on the item, through its menu ⋮, right-click or a long press, entry "Freigeben" / "Share" (`myShares.hint`, the entry's name comes from `actions.share`). In the share dialog each public link is a card (`.link-cards`, since files#448 `.fs-cards`: hairline all round, tile radius, a gap between cards). "My shares" kept its hairline rows, since the bold item link already starts each row; files#448 (2026-12-25, below) made its entries cards as well.
+
+Why: the menu entry is "Freigeben" and "teilen" is reserved for the OS share sheet and the visitor's page (#246); a hint saying "Teilen" would point to an entry that does not exist. The cards get their own class because `.fs-entry-list` and `.fs-link-rows` also draw "My shares", file requests and "Who has access". The "Downloads left" counter that updates live is on the visitor's page; the dialog's "0 of 1 downloads" is read when it opens, as before.
+
+## 2026-12-17: Two panes: the drop hairline frames the contents, each breadcrumb marks its own end (files#440, factory #471)
+
+Decision: a drop into the open folder (desktop files, or items from the other pane) draws the dashed teal hairline on the folder's contents (`.folder-content::after`, inset 0), not as an outline on the whole section. Each pane's breadcrumb marks its last segment with `aria-current="page"`, by its own path, not by the route.
+
+Why: the outline sat on the section that also holds the crumbs and the toolbar; with a negative offset it ran over them, with a positive one the pane's scroll box cut it off. The drop target itself does not change: a drop on the toolbar still lands in the folder, and a crumb keeps its own hairline. The address is the focused pane's place (two panes, #218), so RouterLink's exact-active mark highlighted whichever crumb of the other pane matched it, and the mark wandered with the focus. Which pane is focused stays the teal edge and `aria-current="true"` on the pane.
+
+## 2026-12-18: Network drive guides for computers (files#441, factory #474)
+
+Decision: the WebDAV section of Settings has one collapsed `<details>` per system under the address: Windows (File Explorer, "Map network drive"), macOS (Finder, "Connect to Server"), Linux (GNOME Files with `davs://`, KDE Dolphin with `webdavs://`). Each step is a locale string with the shard's address as a slot (`{address}`, `{davs}`, `{webdavs}`), shown in mono; the system's menu names are in the locale files, product names (Finder, Dolphin) are not. Windows says HTTPS only, the 50 MB default limit of its WebDAV client (`FileSizeLimitInBytes`) and that the "WebClient" service must run. Every guide ends with the app password note. The phone page link stays in the same section.
+
+Why: the UAT walkthrough of 1.0.0 found the section promised Finder and Windows Explorer without saying how. Native `<details>` keep the section short and work without script. On a shard `/dav/` is public at the platform since factory #474 (decision Max 2026-12-17), so these clients reach Files' own Basic guard. The factory PR says which system's steps were checked by a real mount against a test shard; the others are written from the systems' documented menus.
+
+## 2026-12-21: "New share" in My shares (files#436 part 1b, factory #498)
+
+Question: "My shares" only said where shares are made; a member who wants to share something had to leave the page and find the item first.
+
+Decision: a plain outline "New share" under the hint opens `ShareItemPicker`, a dialog over `<AppDialog>` that lists the folders and files of the member's own storage (`home` only) through the same list API as the folder tree. Each item is a radio row; a folder has its own "Open folder" button to go into it. "Next" hands the chosen entry to the existing `ShareDialog`; closing it reloads both lists as after "Edit", and the focus goes back to the button.
+
+Why: a separate component rather than a mode of `FolderPicker`, whose contract is "the folder shown is the choice" and which four views use; here the choice is an item and moving is apart from choosing, and on a phone a click on a folder cannot mean both. The folder shown is never a choice, so the root (which the server refuses to share, `PATH_INVALID`) is none; the internal `.files` never shows, because the list API never lists it. No new route, no new rights: the server checks each share and link as before. Cloud connections are left out on purpose (not part of this change).
+
+## 2026-12-23: The member's bar by kind and their free space (files#439, factory #478)
+
+"On the shard" is one bar split into files, trash, and versions with uploads in progress (one segment, so the segments add up to the usage of #156), against the usage plus `home.free`: what the member may still store, the smaller of the rest of their quota and `DiskReserve.left()`, never below 0. A legend under the bar names each segment and the free space in words. Without a quota the bar shows too; with one, the sentence stays "x of quota used".
+
+`free` is the only figure from the shard's disk a member gets (decided by Max, factory #478, 2026-12-17): not the volume's size, its free bytes or the reserve, which stay the admin's (#320). A member could already find it out by probing, since tus creation and `PUT content` with a declared size answer STORAGE_FULL past it. The overview reads `left()` without `serialized()`, so a page view never waits for or blocks a write.
+
+Not chosen: a bar only with a quota (invisible by default, and real shards have no admin to set one), `/admin/disk` for everyone (gives away size and reserve), estimating in the client.
+
+## 2026-12-23: One "Upload" on the desktop toolbar (files#434 part 2, factory #502)
+
+Question: the desktop toolbar had two upload buttons, "Upload" and "Upload folder" (UAT: one upload control instead of two entry points). Can one control take files and a folder?
+
+- **One picker cannot.** A file input with `webkitdirectory` picks only a folder, without it only files; the browser has no dialog for both. So the desktop gets one menu button "Upload ⌄" with "Files…" and "Folder…", the pattern of the phone's menu (#245): `ItemMenu` with `text`, so it opens, flips and closes like every item menu and returns the focus to its button. This replaces "The desktop keeps its three buttons" of #245 M3; "New folder" keeps its own button (and Shift+N), so it is not in this menu.
+- **The entries click the toolbar's own two inputs** (`UploadButton.vue`, now the inputs only, `hidden`), so there is still one upload path; the phone's menu, the empty area's context menu (#340) and dropping are unchanged. No input is in the tab order or holds the focus.
+- **A dialog opened by an upload returns to the visible menu button**, the desktop's or the phone's.
+
+## 2026-12-25: Favourites: "Open folder" and the star (files#447, factory #514)
+
+Question: Favourites had no way to the folder a favourite is in, and "Remove" read as deleting the file.
+
+- **"Open folder" beside the location**, an icon button with the folder icon (label and tooltip "Open folder"). It opens the folder the favourite is in with it selected and focused (`?select=`, the mechanism of Recent, #235), for a folder too; no new route. The name opens the favourite as "Open" did (a folder itself, a file its folder), so nothing is lost.
+- **The filled star replaces "Remove"**, labelled "Remove from favourites" like the menu entry, because the star means the favourite everywhere else. It calls the same `DELETE /api/v1/favourites/:id`: the item stays where it is and is not moved to the trash. A favourite whose source is gone keeps only the star.
+- **Both are in the tab order** (unlike the folder list's star with `tabindex=-1`, whose row has its own keys): this list has no row keyboard.
+- The location stays the one-line text of #244, only smaller; no clickable crumbs.
+
+Not chosen: text buttons "Open folder"/"Remove from favourites" (the row gets wider than the stacked layout allows on a phone), clickable crumbs (a second way of navigating without a need in files#447).
+
+## 2026-12-25: "My shares" as cards (files#448, factory #515)
+
+Question: "My shares" drew its two sections, "Public links" and "Shared with members", as hairline rows; Max asked again (files#448, after files#436) for one card per entry. The issue also names "Shards"; the only view with "sections separated by a horizontal line" is "My shares", so "Shards" is read as "Shares" (product owner, factory #515). "Shared with me" (a table) and "Cloud accounts" stay as they are.
+
+Decision: every entry of both sections is a card like the share dialog's public links: a hairline all round, the tile radius, `--space-3` padding, a `--space-2` gap, no shadow, no fill. One class `.fs-cards` draws both; the dialog's `.link-cards` became `.fs-cards`, so the page and the dialog cannot drift apart. The markup, the parts of an entry, the section titles, the notes and the empty sentence stay, and so does the tab order.
+
+Why: Max's request overrides the 2026-12-18 note that "My shares" keeps its rows. The rule names its own class, never `.fs-entry-list` or `.fs-link-rows`, which the version history, the details drawer, the share dialog's member rows and the file requests also use; those keep their hairline rows.
+
+Not chosen: adding `.link-cards` to the page's lists (a "link" class on member shares), a second card rule for the page (two rules to keep alike).
+
+## 2026-12-28: The FreeShard app is released from this repository (factory #531)
+
+Question: The FreeShard app package of Files was built in Shardwright/factory-sandbox from a pinned commit of this repository plus a set of patches that lived only there; code and shipped state were in two places.
+
+Decision (maintainers, factory #531, 2026-12-27): the patches are ordinary commits here, each with its tests, and a tag `files-vX.Y.Z` on a commit of `main` builds and publishes the release from that commit as it is: `.github/workflows/files-release.yml` pushes `ghcr.io/freeshardbase/files:X.Y.Z` and attaches `files-app-X.Y.Z.zip` (image pinned by digest) and its SHA256 to the GitHub release. `freeshard-app/` holds the package files, `release/build.sh` and the changelog; its tests run in CI.
+
+- This narrows the 2026-10-15 rule "nothing is published": `ci.yml` still publishes nothing; only the tag workflow does.
+- The workflow refuses a tag whose commit is not an ancestor of `origin/main`, has rights only on its job and uses no secret but `GITHUB_TOKEN`.
+- Pull requests are merged with a merge commit or rebased, not squashed, so each fix stays its own commit.
+
+Not chosen: keeping the patch set and applying it in the workflow (code and release drift apart in one repository), one pull request per patch (31 reviews before the move).

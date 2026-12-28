@@ -72,7 +72,6 @@ test.describe('in the home', () => {
       const logo = title.locator('.app-logo');
       await expect(logo).toBeVisible();
       expect(await logo.evaluate((el) => [el.getBoundingClientRect().width, el.getBoundingClientRect().height])).toEqual([22, 22]);
-      expect(await css(logo, 'background-color')).toBe(await tokenColor(page, '--line'));
       expect(await css(title, 'color')).toBe(await tokenColor(page, '--line'));
       expect(await css(title, 'font-weight')).toBe('600');
       expect(await css(title, 'font-size')).toBe('16px');
@@ -96,6 +95,43 @@ test.describe('in the home', () => {
       else await expect(keys).toBeVisible();
     });
 
+    test(`${theme}: the header mark is the app icon itself in full colour, not the folder symbol (#431)`, async ({ page }) => {
+      await putSettings(page, { locale: 'de-du', theme });
+      await page.reload();
+      const logo = page.locator('.app-header .app-title .app-logo');
+      await expect(logo).toBeVisible();
+      await expect(logo).not.toHaveClass(/\bicon-folder\b/);
+      // Decorative: the name stands beside it.
+      await expect(logo).toHaveAttribute('alt', '');
+      expect(await logo.evaluate((el) => el.tagName)).toBe('IMG');
+      expect(await logo.evaluate((el) => el.getBoundingClientRect().height)).toBe(22);
+      // Same source as the favicon: the app icon file, loaded.
+      const [src, favicon, loaded] = await logo.evaluate((el) => {
+        const img = el as HTMLImageElement;
+        return [img.currentSrc, (document.querySelector('link[rel=icon]') as HTMLLinkElement).href, img.complete && img.naturalWidth > 0];
+      });
+      expect(new URL(src).pathname).toBe('/icons/icon.svg');
+      expect(src).toBe(favicon);
+      expect(loaded).toBe(true);
+      // Full colour, not a mask in one tone: the drawn mark has blue and teal pixels.
+      const colours = await logo.evaluate((el) => {
+        const c = document.createElement('canvas');
+        c.width = 64; c.height = 64;
+        const g = c.getContext('2d')!;
+        g.drawImage(el as HTMLImageElement, 0, 0, 64, 64);
+        const d = g.getImageData(0, 0, 64, 64).data;
+        let blue = 0, teal = 0;
+        for (let i = 0; i < d.length; i += 4) {
+          if (d[i + 3] < 200) continue;
+          if (d[i + 2] > d[i] + 80 && d[i + 2] > d[i + 1] + 20) blue++;
+          if (d[i + 1] > d[i] + 80 && Math.abs(d[i + 1] - d[i + 2]) < 50) teal++;
+        }
+        return { blue, teal };
+      });
+      expect(colours.blue).toBeGreaterThan(50);
+      expect(colours.teal).toBeGreaterThan(50);
+    });
+
     test(`${theme}: the sidebar is 240 px in three labelled groups with hairlines, and the current place has a straight bar (F2, F3, F4)`, async ({ page }, info) => {
       const dir = `${PARENT}/familie-${theme}-${tag(info)}`;
       await parent(page);
@@ -110,9 +146,10 @@ test.describe('in the home', () => {
 
       // "Dateianfragen" may carry the badge of new files that other tests' file requests received (#217).
       const groups: [string, (string | RegExp)[]][] = [
-        ['Orte', ['Mein Speicher', 'Cloud-Konten']],
+        // Without a cloud provider (the main e2e server) no cloud entries, and the archive import replaces the wizard (files#434).
+        ['Orte', ['Mein Speicher']],
         ['Sammlungen', ['Favoriten', 'Zuletzt geändert', 'Für mich freigegeben', 'Meine Freigaben', /^\s*Dateianfragen\s*(\d+\s*(eine neue Datei|\d+ neue Dateien)\s*)?$/, 'Papierkorb']],
-        ['Verwaltung', ['Speicherbelegung', 'Doppelte Dateien', 'Mitglieder', 'Einstellungen', 'Auf den Shard umziehen']],
+        ['Verwaltung', ['Speicherbelegung', 'Doppelte Dateien', 'Mitglieder', 'Einstellungen', 'Archiv importieren']],
       ];
       const hairline = await tokenColor(page, '--border');
       for (const [i, [label, links]] of groups.entries()) {
@@ -126,9 +163,9 @@ test.describe('in the home', () => {
         expect(await css(group, 'border-top-width')).toBe(i === 0 ? '0px' : '1px');
         if (i > 0) expect(await css(group, 'border-top-color')).toBe(hairline);
       }
-      // "Auf den Shard umziehen" fits one line: it is as high as a one-word entry.
+      // "Archiv importieren" fits one line: it is as high as a one-word entry.
       const height = (name: string) => nav.getByRole('link', { name, exact: true }).evaluate((el) => el.getBoundingClientRect().height);
-      expect(await height('Auf den Shard umziehen')).toBe(await height('Einstellungen'));
+      expect(await height('Archiv importieren')).toBe(await height('Einstellungen'));
 
       // In a subfolder "Mein Speicher" is still the current place, marked by a straight teal bar.
       const home = nav.getByRole('link', { name: 'Mein Speicher', exact: true });

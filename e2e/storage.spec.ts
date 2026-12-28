@@ -75,12 +75,14 @@ test('the admin sets a quota for member on the members page; member sees it as a
   await member.goto('/members');
   await expect(member.locator('.alert-banner')).toContainText(/Nur für den Admin des Shards|Only for the shard’s admin/);
 
-  // Removed again: no quota, no bar.
+  // Removed again: no quota. The bar stays (files#439, factory #478), now against what the disk lets the member store.
   await row.getByRole('button', { name: /Speicherlimit für Test Member entfernen|Remove the storage limit for Test Member/ }).click();
   await expect(row.locator('.members-quota')).toHaveText(/Kein Speicherlimit|No storage limit/);
   await member.goto('/storage');
   await expect(member.locator('.storage-figures').first()).toContainText(/unbegrenzt|no limit/);
-  await expect(shardBar(member)).toHaveCount(0);
+  await expect(member.locator('.storage-figures').first()).not.toContainText(/(von|of) 50 MB/);
+  await expect(shardBar(member)).toBeVisible();
+  await expect(shardBar(member)).not.toHaveAttribute('aria-valuemax', '50000000');
   expect(dialogs).toEqual([]);
   await member.context().close();
 });

@@ -18,6 +18,13 @@ export const useConnectionsStore = defineStore('connections', {
   getters: {
     /** The connection behind a source `conn:<id>`, if it is one of the member's. */
     bySource: (s) => (source: string): Connection | undefined => s.items.find((c) => c.source === source),
+    /**
+     * Whether the shell shows anything of the cloud accounts (files#434, #439): only when the server offers a provider
+     * (one exists only with its client credentials set) or the member still has a connection. Files 1.0 ships without
+     * credentials, so the sidebar entries, their pages and the cloud part of the storage page stay out of sight until a
+     * shard sets them; nothing has to be rebuilt for that. False until the first list has arrived (no flash).
+     */
+    cloudsOffered: (s): boolean => s.loaded && (s.providers.length > 0 || s.items.length > 0),
   },
   actions: {
     /** Resolves once the newest load has applied its list, also for a caller whose own load was overtaken (#227). */
@@ -39,6 +46,11 @@ export const useConnectionsStore = defineStore('connections', {
       })().then(() => (id === this.seq ? undefined : newest));
       newest = run;
       return run;
+    },
+    /** Resolves once a list has arrived: the running load's, or a new one if none has started yet. */
+    whenLoaded(): Promise<void> {
+      if (this.loaded) return Promise.resolve();
+      return this.seq > 0 ? newest : this.load();
     },
     /** Sends the browser to the provider's consent page; it comes back through the server's callback. */
     async authorize(body: AuthorizeRequest) {

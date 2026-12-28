@@ -12,10 +12,55 @@ const crumbs = (page: Page) => page.getByRole('navigation', { name: /Pfad|Path/ 
 async function signedInWithWorker(page: Page): Promise<void> {
   await page.goto('/');
   await expect(crumbs(page)).toBeVisible();
+  await controlledByWorker(page);
+}
+
+/** Waits until the service worker controls the page. */
+async function controlledByWorker(page: Page): Promise<void> {
   const scope = await page.evaluate(async () => (await navigator.serviceWorker.ready).scope);
   expect(scope).toBe(new URL('/', page.url()).href);
-  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+  // ready only says that the registration has an active worker. Its claim() reaches only the pages that existed when it
+  // ran; a page whose navigation started before (the redirect back from the sign-in, see the test of factory #123)
+  // stays uncontrolled until it is loaded again. A navigation once a worker is active (or activating, the browser waits
+  // for it) is always controlled.
+  if (!(await page.evaluate(() => navigator.serviceWorker.controller !== null))) {
+    await page.reload();
+    await expect(crumbs(page)).toBeVisible();
+  }
+  expect(await page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
 }
+
+/**
+ * A page whose navigation started while the worker was still installing (factory #123): the worker's claim() in its
+ * activate event reaches only the pages that existed then, so this page loads uncontrolled although
+ * navigator.serviceWorker.ready resolves in it. Under load that is the redirect back from the sign-in, which page
+ * `late` reproduces here: its navigation is held until the worker that `page` registered is activated.
+ */
+test('a page loaded while the service worker was installing is controlled after sign-in (factory #123)', async ({ page, context }) => {
+  const late = await context.newPage();
+  let release!: () => void;
+  const released = new Promise<void>((r) => { release = r; });
+  let held!: () => void;
+  const holding = new Promise<void>((r) => { held = r; });
+  await late.route((url) => url.pathname === '/home', async (route) => { held(); await released; await route.continue(); });
+  const loaded = late.goto('/home');
+  await holding; // dispatched before any worker exists, so the browser sends it without one
+
+  await page.goto('/');
+  await expect(crumbs(page)).toBeVisible();
+  const state = await page.evaluate(async () => {
+    const { active } = await navigator.serviceWorker.ready;
+    if (active!.state !== 'activated') {
+      await new Promise<void>((r) => active!.addEventListener('statechange', () => { if (active!.state === 'activated') r(); }));
+    }
+    return active!.state;
+  });
+  expect(state).toBe('activated');
+  release();
+  await loaded;
+  await expect(crumbs(late)).toBeVisible();
+  await controlledByWorker(late);
+});
 
 test('the manifest is served, linked and valid, with installable icons and the share target', async ({ page }) => {
   await page.goto('/');

@@ -3,6 +3,8 @@
 // place. Each row names its item (folder label and name; a folder opens itself, a file its folder with the file
 // selected). Links: copy, edit (the item's share dialog, the same one the folder view opens) and revoke after a
 // confirmation (#232). Shares: remove. An orphaned link or share can only be revoked or removed.
+// "New share" (factory #498, files#436 part 1b) picks an item of the member's own storage and opens the same share
+// dialog; closing it reloads both lists, as after "Edit".
 // Class names avoid the generic ad-block rules (#295, `e2e/fixtures/generic-cosmetic-rules.txt`).
 import { nextTick, onMounted, ref, useId } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -15,6 +17,7 @@ import { parentOf, useLocations } from '../location.ts';
 import ConfirmDialog from '../components/ConfirmDialog.vue';
 import RowSkeleton from '../components/RowSkeleton.vue';
 import ShareDialog from '../components/ShareDialog.vue';
+import ShareItemPicker from '../components/ShareItemPicker.vue';
 
 const { t, locale } = useI18n();
 const { folderLabel } = useLocations();
@@ -61,8 +64,12 @@ async function copy(l: MyLink) {
 }
 
 // Editing opens the item's share dialog; whatever changed there shows here once it closes.
-const editing = ref<{ source: string; entry: Entry } | null>(null);
+const editing = ref<{ source: string; entry: Entry; returnFocus?: HTMLElement | null } | null>(null);
 const edit = (l: MyLink) => { editing.value = { source: l.source, entry: { name: nameOf(l), path: l.path, type: l.type, size: 0 } }; };
+// "New share": the picker hands its item to the share dialog; both give the focus back to the button.
+const picking = ref(false);
+const newButton = ref<HTMLButtonElement | null>(null);
+const chooseNew = (entry: Entry) => { picking.value = false; editing.value = { source: 'home', entry, returnFocus: newButton.value }; };
 async function closeEdit() {
   editing.value = null;
   try { await load(); } catch (e) { fail(e); }
@@ -110,6 +117,26 @@ async function removeShare(s: OutgoingShare) {
     >
       {{ error }}
     </p>
+    <p
+      v-if="loaded"
+      class="share-note"
+      data-testid="my-shares-hint"
+    >
+      {{ t('myShares.hint', { action: t('actions.share') }) }}
+    </p>
+    <div
+      v-if="loaded"
+      class="mine-actions"
+    >
+      <button
+        ref="newButton"
+        type="button"
+        class="button mine-new"
+        @click="picking = true"
+      >
+        {{ t('myShares.new') }}
+      </button>
+    </div>
     <RowSkeleton v-if="!loaded" />
     <p
       v-else-if="links.length === 0 && shares.length === 0"
@@ -132,7 +159,7 @@ async function removeShare(s: OutgoingShare) {
       </p>
       <ul
         v-else
-        class="fs-entry-list fs-link-rows mine-rows"
+        class="fs-entry-list fs-link-rows mine-rows fs-cards"
         :aria-labelledby="linksId"
       >
         <li
@@ -215,7 +242,7 @@ async function removeShare(s: OutgoingShare) {
       </p>
       <ul
         v-else
-        class="fs-entry-list mine-rows"
+        class="fs-entry-list mine-rows fs-cards"
         :aria-labelledby="sharesId"
       >
         <li
@@ -263,7 +290,14 @@ async function removeShare(s: OutgoingShare) {
       v-if="editing"
       :source="editing.source"
       :entry="editing.entry"
+      :return-focus="editing.returnFocus"
       @close="closeEdit"
+    />
+    <ShareItemPicker
+      v-if="picking"
+      :return-focus="newButton"
+      @cancel="picking = false"
+      @choose="chooseNew"
     />
     <ConfirmDialog
       v-if="revoking"

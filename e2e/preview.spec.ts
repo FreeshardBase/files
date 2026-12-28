@@ -228,3 +228,94 @@ test('on a phone a short text file still gets a full-height preview, not a half-
   // The scrim margin is --space-2 (8 px) top and bottom; one more pixel for rounding.
   expect(box!.height).toBeGreaterThanOrEqual(innerHeight - 17);
 });
+
+// files#435 (factory #470): the preview is operated like an image viewer elsewhere: arrow icons, an X at the top right,
+// the download with its icon, and a click outside the content closes it.
+const NEXT = /^(Weiter|Next)$/; const PREVIOUS = /^(Zurück|Previous)$/; const CLOSE = /^(Schließen|Close)$/;
+
+test('#435 previous/next are arrow icons with a name, the X at the top right closes, the download shows its icon', async ({ page }, info) => {
+  await setup(page, `preview-435-icons-${tag(info)}`, { 'a.png': png(16, 12), 'b.png': png(16, 12) });
+  const d = await openPreview(page, 'a.png');
+  for (const [name, icon] of [[NEXT, 'icon-chevron-right'], [PREVIOUS, 'icon-chevron-left']] as const) {
+    const b = d.getByRole('button', { name });
+    await expect(b).toHaveAttribute('aria-label', name);
+    await expect(b.locator(`.icon.${icon}[aria-hidden="true"]`)).toBeVisible();
+    expect((await b.innerText()).trim()).toBe(''); // no visible text, only the icon
+  }
+  await d.getByRole('button', { name: NEXT }).click();
+  await expect(preview(page, 'b.png')).toBeVisible();
+  await preview(page, 'b.png').getByRole('button', { name: PREVIOUS }).click();
+  await expect(d).toBeVisible();
+
+  const download = d.getByRole('link', { name: /^(Herunterladen|Download)$/ });
+  await expect(download.locator('.icon.icon-download[aria-hidden="true"]')).toBeVisible();
+  await expect(download).toHaveText(/^\s*(Herunterladen|Download)\s*$/);
+
+  // One close button, the X in the head at the top right, above the content.
+  await expect(d.getByRole('button', { name: CLOSE })).toHaveCount(1);
+  const x = d.locator('.app-dialog-head').getByRole('button', { name: CLOSE });
+  await expect(x.locator('.icon.icon-close')).toBeVisible();
+  const xb = (await x.boundingBox())!; const db = (await d.boundingBox())!;
+  const body = (await d.locator('.preview-body').boundingBox())!;
+  expect(db.x + db.width - (xb.x + xb.width)).toBeLessThan(48);
+  expect(xb.y - db.y).toBeLessThan(48);
+  expect(xb.y + xb.height).toBeLessThanOrEqual(body.y);
+  await x.click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(await focusedRowName(page)).toBe('a.png');
+});
+
+test('#435 a click outside the image closes the preview; the image, the buttons, the head or a drag out of it do not', async ({ page }, info) => {
+  // A tall narrow image leaves empty room in the well on both sides.
+  await setup(page, `preview-435-outside-${tag(info)}`, { 'a-tall.png': png(8, 300), 'b-wide.png': png(30, 20), 'c-note.txt': 'some text' });
+  let d = await openPreview(page, 'a-tall.png');
+  const img = d.getByRole('img', { name: 'a-tall.png' });
+  await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth)).toBe(8);
+
+  await img.click();
+  await d.getByRole('button', { name: NEXT }).click();
+  await preview(page, 'b-wide.png').getByRole('button', { name: PREVIOUS }).click();
+  await d.locator('.preview-position').click();
+  await d.locator('.app-dialog-title').click();
+  await expect(d).toBeVisible();
+
+  // Selecting the title and letting go on the scrim is no click on the scrim.
+  const t = (await d.locator('.app-dialog-title').boundingBox())!;
+  await page.mouse.move(t.x + 2, t.y + t.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(t.x + t.width / 2, t.y + t.height / 2, { steps: 4 });
+  await page.mouse.move(3, 3, { steps: 4 });
+  await page.mouse.up();
+  await expect(d).toBeVisible();
+
+  // The empty room of the well beside the image closes, focus back on the row.
+  const well = (await d.locator('.preview-body').boundingBox())!;
+  const ib = (await img.boundingBox())!;
+  expect(ib.x - well.x).toBeGreaterThan(20);
+  await page.mouse.click(well.x + 10, well.y + well.height / 2);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(await focusedRowName(page)).toBe('a-tall.png');
+
+  // The scrim around the sheet closes too.
+  await openPreview(page, 'a-tall.png');
+  await page.mouse.click(3, 3);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(await focusedRowName(page)).toBe('a-tall.png');
+
+  // In a text file a click on the text does not close (it stays selectable), the scrim does.
+  d = await openPreview(page, 'c-note.txt');
+  await d.locator('pre').click();
+  await expect(d).toBeVisible();
+  await page.mouse.click(3, 3);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+// Guard for the opt-in (no #-tag, so it stays green without the fix): only the preview closes on its scrim.
+test('other dialogs keep their scrim inert: a click beside the new-folder dialog does not close it (factory 470)', async ({ page }, info) => {
+  await setup(page, `preview-435-scrim-${tag(info)}`, { 'a.txt': 'a' });
+  await page.keyboard.press('Shift+N');
+  const d = page.getByRole('dialog', { name: /Neuer Ordner|New folder/ });
+  await expect(d).toBeVisible();
+  await page.mouse.click(3, 3);
+  await expect(d).toBeVisible();
+});

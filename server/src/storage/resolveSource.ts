@@ -7,18 +7,19 @@ import { getUser, type User } from '../users.ts';
 import type { StorageBackend } from './backend.ts';
 import { LocalBackend } from './local.ts';
 import { grantedShare, ShareBackend, type ShareRow } from './shares.ts';
+import { RootBackend, rootMemberId } from './extraRoots.ts';
 
 export type { Access };
 export type ResolvedSource = { backend: StorageBackend; access: Access };
-export type SourceRef = { kind: 'home' } | { kind: 'conn'; id: string } | { kind: 'share'; id: string };
+export type SourceRef = { kind: 'home' } | { kind: 'conn'; id: string } | { kind: 'share'; id: string } | { kind: 'root'; id: string };
 
 const REF_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 // Exact grammar, no normalisation: anything else is unknown, never a fallback to home (#95).
 export function parseSource(source: string): SourceRef {
   if (source === 'home') return { kind: 'home' };
-  const m = /^(conn|share):(.*)$/.exec(source);
-  if (m && REF_ID.test(m[2]!)) return { kind: m[1] as 'conn' | 'share', id: m[2]! };
+  const m = /^(conn|share|root):(.*)$/.exec(source);
+  if (m && REF_ID.test(m[2]!)) return { kind: m[1] as 'conn' | 'share' | 'root', id: m[2]! };
   throw new AppError('SOURCE_NOT_FOUND');
 }
 
@@ -78,9 +79,35 @@ export async function searchableSources(req: FastifyRequest): Promise<{ source: 
   return [{ source: 'home', backend: homeBackend(req) }, ...conns.map((c) => ({ source: `conn:${c.id}`, backend: c.backend }))];
 }
 
-/** The one place a source id becomes a backend and the caller's access level. Routes never build a backend. */
-export async function resolveSource(req: FastifyRequest, source: string): Promise<ResolvedSource> {
-  return sourceFor(req.server.deps, requireUser(req).user, source);
+/**
+ * An extra root (files#449, factory #516) for the admin: the folder of `FILES_EXTRA_ROOTS` with that id, read access
+ * for `ro`. Anyone else, and an id that is not configured, get SOURCE_NOT_FOUND like any unknown source. Its rows
+ * (trash, thumbnails, name index) hang off the pseudo member `root:<id>`, which no login can become (ids are hashes).
+ */
+function resolveRoot(deps: FastifyInstance['deps'], user: User, id: string): ResolvedSource {
+  const root = deps.config.extraRoots.find((r) => r.id === id);
+  if (!root || user.role !== 'admin') throw new AppError('SOURCE_NOT_FOUND');
+  if (!deps.roots) throw new Error('extra roots are configured, but the app was built without their index');
+  const { config, pathTables, trashTables, disk } = deps;
+  const { db, thumbs } = deps.roots; // never files.db: the pseudo member exists only in the roots' own database
+  const inner = new LocalBackend(root.path, { db, userId: rootMemberId(root.id), pathTables, trashTables, thumbs, disk,
+    versions: config.versions, etagKey: config.etagKey });
+  return { backend: new RootBackend(inner, root), access: root.mode === 'rw' ? 'edit' : 'read' };
+}
+
+/**
+ * The one place a source id becomes a backend and the caller's access level. Routes never build a backend.
+ * Extra roots `root:<id>` only with `{ roots: true }`, which only the source routes pass (list, stat, content,
+ * thumbnail, zip and the changes). Every other route refuses `root:*` with SOURCE_NOT_FOUND (deny by default: no
+ * share, link, file request, transfer, favourite, tag, comment or version reaches an extra root in v1).
+ */
+export async function resolveSource(req: FastifyRequest, source: string, opts: { roots?: boolean } = {}): Promise<ResolvedSource> {
+  const { user } = requireUser(req);
+  if (opts.roots) {
+    const ref = parseSource(source);
+    if (ref.kind === 'root') return resolveRoot(req.server.deps, user, ref.id);
+  }
+  return sourceFor(req.server.deps, user, source);
 }
 
 /**
@@ -93,5 +120,6 @@ export async function sourceFor(deps: FastifyInstance['deps'], user: User, sourc
     case 'home': return { backend: homeOf(deps, user.id), access: 'edit' };
     case 'conn': return resolveConnection(deps, user, ref.id);
     case 'share': return resolveShare(deps, user, ref.id);
+    case 'root': throw new AppError('SOURCE_NOT_FOUND'); // only resolveSource(…, { roots: true })
   }
 }

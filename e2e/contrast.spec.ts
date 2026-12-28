@@ -146,11 +146,13 @@ test('the dialog scrim is the paper at 80 % without a filter (#243 V5)', async (
   }
 });
 
-test('a usage bar shows on its track in both themes, fills at least 2 px for any usage and prints its percentage (#243 V3)', async ({ page }, info) => {
-  const { id, headers } = await headersOf(page);
-  await folderWithFile(page, info, 'usage', 'any');
-  // 1 TB against a few bytes: well under 1 %, which used to draw a 0 px fill.
-  expect((await page.request.put(`/api/v1/admin/members/${id}/quota`, { headers, data: { quotaBytes: 1_000_000_000_000 } })).status()).toBe(200);
+test('a usage bar shows on its track in both themes, fills at least 2 px for any usage and prints its percentage (#243 V3)', async ({ page }) => {
+  // 1 TB against a few bytes: well under 1 %, which used to draw a 0 px fill. The member's bar is split by kind and
+  // measured against what they may still store (files#439, factory #478); a fixed overview keeps both exact, since the
+  // real one depends on the disk of the machine and on what other specs keep in the home.
+  await page.route('**/api/v1/storage', (route) => route.fulfill({ json: { home: {
+    usage: { files: 4, trash: 0, versions: 0, uploads: 0, total: 4 }, quota: 1_000_000_000_000, free: 1_000_000_000_000 - 4, largest: [] },
+    connections: [] } }));
   try {
     for (const scheme of SCHEMES) {
       await useScheme(page, scheme);
@@ -159,7 +161,7 @@ test('a usage bar shows on its track in both themes, fills at least 2 px for any
       await expect(bar).toBeVisible();
       expect(await style(bar, 'background-color')).toBe(await resolved(page, 'var(--border-cool)'));
       expect((await bar.boundingBox())!.height).toBe(6);
-      const fill = bar.locator('span');
+      const fill = bar.locator('[data-segment="files"]');
       expect((await fill.boundingBox())!.width).toBeGreaterThanOrEqual(2);
       expect(await style(fill, 'background-color')).toBe(await resolved(page, 'var(--data)'));
 
@@ -171,6 +173,6 @@ test('a usage bar shows on its track in both themes, fills at least 2 px for any
       expect(Math.abs((p.y + p.height / 2) - (b.y + b.height / 2))).toBeLessThan(p.height);
     }
   } finally {
-    expect((await page.request.put(`/api/v1/admin/members/${id}/quota`, { headers, data: { quotaBytes: null } })).status()).toBe(200);
+    await page.unroute('**/api/v1/storage');
   }
 });

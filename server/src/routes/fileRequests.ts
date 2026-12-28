@@ -45,7 +45,7 @@ export async function registerFileRequestRoutes(app: FastifyInstance, perIp: Att
     const { user } = requireUser(req);
     const body = CreateFileRequest.parse(req.body);
     // Only the caller's own folders: a share received from someone else is never handed on, not even for uploads.
-    if (parseSource(body.source).kind === 'share') throw new AppError('FORBIDDEN');
+    if (['share', 'root'].includes(parseSource(body.source).kind)) throw new AppError('FORBIDDEN'); // root: files#449, never public
     const path = normalizeUserPath(body.path);
     const expiresAt = parseExpiry(body.expiresAt) ?? null;
     const { backend, access } = await resolveSource(req, body.source);
@@ -158,7 +158,7 @@ export async function registerFileRequestRoutes(app: FastifyInstance, perIp: Att
     const v = visit(req, reply, row);
     const hash = row.password_hash;
     if (hash === null) return reply.status(204).send();
-    await checkPassword(reply, [[perRequest, `request:${row.id}`], [perIp, `ip:${req.ip}`]], () => verifyPassword(hash, password));
+    await checkPassword(reply, [[perRequest, `request:${row.id}`], [perIp, `ip:${addressKey(req.ip)}`]], () => verifyPassword(hash, password));
     setVisit(reply, row, { ...v, unlockedUntil: Date.now() + UNLOCK_MS });
     return reply.status(204).send();
   }

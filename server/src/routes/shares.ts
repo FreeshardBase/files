@@ -24,7 +24,7 @@ export async function registerShareRoutes(app: FastifyInstance): Promise<void> {
     const { user } = requireUser(req);
     const body = CreateShareRequest.parse(req.body);
     // Only the caller's own items: a share is never shared on (it would outlive the owner's decision to revoke).
-    if (parseSource(body.source).kind === 'share') throw new AppError('FORBIDDEN');
+    if (['share', 'root'].includes(parseSource(body.source).kind)) throw new AppError('FORBIDDEN'); // root: files#449, never public
     const path = normalizeUserPath(body.path);
     // The whole home is not shared; members share folders and files in it.
     if (path === '/') throw new AppError('PATH_INVALID');

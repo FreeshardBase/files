@@ -38,11 +38,30 @@ export type ProviderQuota = { used: number; total?: number };
  */
 export type ConnectionUsage = { source: string; quota?: ProviderQuota | null; error?: { code: ErrorCode } };
 
-/** `GET /api/v1/storage`: the caller's own usage per source. */
+/**
+ * `GET /api/v1/storage`: the caller's own usage per source. `home.free` (files#439, factory #478) is what the caller may
+ * still store: the smaller of the rest of their quota and the bytes left on the shard's disk above the reserve, never
+ * below 0. It is the only figure derived from the disk a member gets; the disk's size and reserve stay the admin's (#320).
+ */
 export type StorageOverview = {
-  home: { usage: HomeUsage; quota: number | null; largest: LargeFolder[] };
+  home: { usage: HomeUsage; quota: number | null; free: number; largest: LargeFolder[] };
   connections: ConnectionUsage[];
+  /**
+   * The extra roots (files#449, factory #516) with their bytes: only for the admin and only where FILES_EXTRA_ROOTS sets
+   * any. Anyone else gets the overview without the key, exactly as before.
+   */
+  roots?: RootUsage[];
 };
+
+/**
+ * An extra root of `FILES_EXTRA_ROOTS` (files#449, factory #516) as the admin sees it: its source `root:<id>`, its label
+ * and the access it gives (`read` for `mode: "ro"`). `GET /api/v1/roots` lists them for the sidebar, empty for anyone
+ * but the admin.
+ */
+export type RootInfo = { source: string; label: string; access: 'read' | 'edit' };
+export type RootList = { items: RootInfo[] };
+/** An extra root in the storage overview: the bytes of its regular files, the hidden names not counted (no file twice). */
+export type RootUsage = RootInfo & { used: number };
 
 /**
  * `GET /api/v1/admin/disk` (#320): the data volume's size and free bytes, the reserve Files keeps free on it (writes that

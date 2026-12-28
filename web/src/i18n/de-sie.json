@@ -1,5 +1,6 @@
 {
   "app": {
+    "skipToContent": "Zum Inhalt springen",
     "name": "Dateien",
     "retry": "Erneut versuchen",
     "signInAgain": "Erneut anmelden",
@@ -98,7 +99,44 @@
       "heading": "Netzlaufwerk (WebDAV)",
       "intro": "Binden Sie Ihren Speicher auf dem Shard als Netzlaufwerk ein: im Finder, im Windows-Explorer oder mit anderen Programmen. Melden Sie sich dort mit einem App-Passwort an, nicht mit Ihrem Shard-Passwort.",
       "address": "Adresse",
-      "username": "Benutzername: ein beliebiger Name. Am App-Passwort erkennt der Shard, wer Sie sind."
+      "username": "Benutzername: ein beliebiger Name. Am App-Passwort erkennt der Shard, wer Sie sind.",
+      "guides": {
+        "heading": "Am Computer einbinden",
+        "windows": {
+          "steps": {
+            "1": "Öffnen Sie den Datei-Explorer, klicken Sie links mit der rechten Maustaste auf „Dieser PC“ und wählen Sie „Netzlaufwerk verbinden“.",
+            "2": "Wählen Sie einen Laufwerksbuchstaben. Ordner: {address}",
+            "3": "Setzen Sie den Haken bei „Verbindung mit anderen Anmeldeinformationen herstellen“ und klicken Sie auf „Fertig stellen“.",
+            "4": "Benutzername: ein beliebiger Name. Kennwort: ein App-Passwort. Setzen Sie den Haken bei „Anmeldedaten speichern“ und klicken Sie auf „OK“."
+          },
+          "limits": "Gut zu wissen: Windows verbindet sich nur über HTTPS. Der Windows-Explorer überträgt von sich aus keine Dateien über 50 MB; größere Dateien laden Sie hier in der Weboberfläche hoch oder herunter. Der Windows-Dienst „WebClient“ muss laufen."
+        },
+        "macos": {
+          "steps": {
+            "1": "Öffnen Sie den Finder und wählen Sie in der Menüleiste „Gehe zu“ → „Mit Server verbinden …“ (⌘ K).",
+            "2": "Serveradresse: {address}. Klicken Sie auf „Verbinden“.",
+            "3": "Wählen Sie „Registrierter Benutzer“. Name: ein beliebiger Name. Passwort: ein App-Passwort. Klicken Sie auf „Verbinden“.",
+            "4": "Ihr Speicher erscheint im Finder in der Seitenleiste unter „Orte“."
+          }
+        },
+        "gnome": {
+          "title": "GNOME Dateien",
+          "steps": {
+            "1": "Öffnen Sie „Dateien“ und klicken Sie links auf „Andere Orte“.",
+            "2": "Geben Sie unten bei „Mit Server verbinden“ {davs} ein und klicken Sie auf „Verbinden“.",
+            "3": "Benutzername: ein beliebiger Name. Passwort: ein App-Passwort. Klicken Sie auf „Verbinden“."
+          }
+        },
+        "kde": {
+          "title": "KDE Dolphin",
+          "steps": {
+            "1": "Öffnen Sie Dolphin und klicken Sie in die Adressleiste (Strg + L).",
+            "2": "Geben Sie {webdavs} ein und drücken Sie die Eingabetaste.",
+            "3": "Benutzername: ein beliebiger Name. Passwort: ein App-Passwort. Klicken Sie auf „OK“."
+          }
+        },
+        "password": "Nehmen Sie dafür ein App-Passwort, nicht Ihr Shard-Passwort. Sie erstellen es unten unter „App-Passwörter“."
+      }
     }
   },
   "appPasswords": {
@@ -199,6 +237,13 @@
     "trash": "Papierkorb",
     "versions": "Versionen",
     "uploads": "Laufende Uploads",
+    "legend": {
+      "files": "{size} Dateien",
+      "trash": "{size} Papierkorb",
+      "other": "{size} Versionen und Uploads",
+      "root": "{label}: {size}",
+      "free": "{size} frei"
+    },
     "clouds": "Cloud-Konten",
     "noClouds": "Sie haben noch kein Cloud-Konto verbunden.",
     "cloudUsedNoLimit": "{used} belegt · unbegrenzt",
@@ -312,6 +357,7 @@
     "removed": "„{name}“ aus den Favoriten entfernt",
     "failedHeading": "Der Favorit konnte nicht geändert werden:",
     "open": "Öffnen",
+    "openFolder": "Ordner öffnen",
     "openLabel": "{name} öffnen",
     "removeShort": "Entfernen",
     "removeLabel": "{name} aus den Favoriten entfernen",
@@ -382,6 +428,7 @@
     "save": "Speichern",
     "saveSearch": "Als intelligenten Ordner speichern",
     "saved": "Intelligenter Ordner gespeichert",
+    "created": "Intelligenter Ordner gespeichert. Sie finden ihn in der Seitenleiste unter „{group}“.",
     "renamed": "Intelligenter Ordner umbenannt in „{name}“",
     "needsName": "Bitte geben Sie dem intelligenten Ordner einen Namen.",
     "needsCriterion": "Bitte füllen Sie außer den Orten mindestens ein Feld aus.",
@@ -393,7 +440,18 @@
     "deleteTitle": "Intelligenten Ordner löschen?",
     "deleteMessage": "„{name}“ verschwindet aus der Seitenleiste. Seine Dateien bleiben, wo sie sind.",
     "empty": "Gerade passt nichts.",
-    "more": "Es gibt weitere Treffer. Bitte grenzen Sie den intelligenten Ordner ein, um sie zu sehen."
+    "more": "Es gibt weitere Treffer. Bitte grenzen Sie den intelligenten Ordner ein, um sie zu sehen.",
+    "kind": "Intelligenter Ordner",
+    "criteria": {
+      "shows": "Zeigt: {criteria}",
+      "name": "Name enthält „{text}“",
+      "tag": "Tag „{tag}“",
+      "days": "in den letzten {days} Tag geändert | in den letzten {days} Tagen geändert",
+      "sizeRange": "{min} bis {max}",
+      "sizeMin": "mindestens {min}",
+      "sizeMax": "höchstens {max}",
+      "allPlaces": "alle Orte"
+    }
   },
   "recent": {
     "title": "Zuletzt geändert",
@@ -420,7 +478,8 @@
   },
   "folder": {
     "empty": "Dieser Ordner ist leer.",
-    "emptyHome": "Noch nichts hier. Laden Sie Ihre ersten Dateien hoch.",
+    "emptyHome": "Noch nichts hier. Laden Sie Ihre ersten Dateien über „Hochladen“ in der Werkzeugleiste hoch oder ziehen Sie sie hierher.",
+    "emptyUpload": "Dieser Ordner ist leer. Laden Sie Dateien über „Hochladen“ in der Werkzeugleiste hoch oder ziehen Sie sie hierher.",
     "notFound": "Ordner nicht gefunden",
     "notFoundText": "Diesen Ordner gibt es nicht oder nicht mehr.",
     "failed": "Ordner lässt sich nicht öffnen",
@@ -443,6 +502,8 @@
     "button": "Hochladen",
     "files": "Dateien hochladen",
     "folderButton": "Ordner hochladen",
+    "menuFiles": "Dateien …",
+    "menuFolder": "Ordner …",
     "done": "„{name}“ hochgeladen",
     "summary": "{done} von {total} hochgeladen",
     "summarySkipped": "{done} von {total} hochgeladen, {skipped} übersprungen",
@@ -666,7 +727,16 @@
   },
   "myShares": {
     "title": "Meine Freigaben",
+    "new": "Neue Freigabe",
+    "pick": {
+      "title": "Was möchten Sie freigeben?",
+      "path": "Ordner",
+      "open": "Ordner „{name}“ öffnen",
+      "next": "Weiter",
+      "empty": "Dieser Ordner ist leer."
+    },
     "empty": "Sie haben noch nichts freigegeben. Öffentliche Links und Freigaben für Mitglieder, die Sie erstellen, erscheinen hier.",
+    "hint": "Freigaben und öffentliche Links legen Sie an der Datei oder dem Ordner an: Öffnen Sie dort das Menü ⋮ (oder Rechtsklick, am Telefon lange drücken) und wählen Sie „{action}“.",
     "noLinks": "Keine öffentlichen Links.",
     "noShares": "Nichts für Mitglieder freigegeben.",
     "sharesHeading": "Für Mitglieder freigegeben",
@@ -742,6 +812,7 @@
   "requests": {
     "title": "Dateianfragen",
     "intro": "Mit einer Dateianfrage kann Ihnen jede Person, die die Adresse hat, Dateien in einen Ordner schicken, ohne zu sehen, was darin liegt.",
+    "uploadWarning": "Achtung: Jede Person, die den Link hat, kann ohne Anmeldung beliebige Dateien auf Ihren Shard hochladen. Geben Sie ihn nur an Personen weiter, denen Sie vertrauen.",
     "none": "Noch keine Dateianfrage.",
     "new": "Neue Dateianfrage",
     "editing": "„{name}“ bearbeiten",
@@ -754,9 +825,9 @@
     "expiry": "Läuft ab",
     "expiryHint": "Leer lassen, wenn die Anfrage nicht ablaufen soll.",
     "maxFiles": "Höchstens so viele Dateien",
-    "maxFilesPlaceholder": "Bis zu {max}",
+    "maxFilesHint": "Leer lassen: bis zu {max} Dateien, höchstens {perSender} von jeder Person.",
     "maxSize": "Höchstens so viel Speicher in MB",
-    "limitHint": "Größe leer lassen für kein Limit. Eine Anfrage nimmt höchstens {max} Dateien an, höchstens {perSender} von jeder Person.",
+    "maxSizeHint": "Leer lassen für kein Limit.",
     "password": "Passwort",
     "passwordHint": "Leer lassen, wenn kein Passwort nötig ist.",
     "passwordKeep": "Leer lassen, um das bisherige Passwort zu behalten.",
@@ -781,7 +852,7 @@
     "showLabel": "Dateien anzeigen, die über {name} gekommen sind",
     "into": "nach {where}",
     "received": "noch keine Dateien | eine Datei | {count} Dateien",
-    "newFiles": "eine neu | {count} neu",
+    "newFiles": "{count} neu | {count} neu",
     "pending": "kein unfertiger Upload | ein unfertiger Upload | {count} unfertige Uploads",
     "discard": "Unfertige verwerfen",
     "discardLabel": "Unfertige Uploads an {name} verwerfen",
@@ -1103,6 +1174,7 @@
   },
   "archiveImport": {
     "link": "Export-Archiv importieren",
+    "nav": "Archiv importieren",
     "title": "Export-Archiv importieren",
     "intro": "Holen Sie die Dateien eines iCloud-Drive-Exports (privacy.apple.com) oder eines Google Takeout von Drive auf den Shard, oder ein beliebiges anderes ZIP. Alle Teile eines Exports landen zusammen in einem Ordnerbaum.",
     "photos": "Fotos werden hier nicht importiert: Die Foto-Teile eines Exports (iCloud-Fotos, Google Fotos) werden übersprungen. Importieren Sie sie in Immich.",
@@ -1185,6 +1257,9 @@
     "key": "Taste",
     "action": "Aktion",
     "closeButton": "Schließen",
+    "pin": "Anheften",
+    "unpin": "Lösen",
+    "pinnedNoRoom": "Angeheftet: Die Liste steht rechts neben den Dateien, sobald das Fenster breit genug ist.",
     "keys": {
       "arrows": "↑ ↓",
       "galleryArrows": "← → ↑ ↓",

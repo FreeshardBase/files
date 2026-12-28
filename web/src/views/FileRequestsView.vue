@@ -301,6 +301,13 @@ const fileTarget = (r: FileRequest, f: ReceivedFile) =>
             {{ t('requests.target', { where: folderLabel(source, dir) }) }}
           </p>
         </template>
+        <p
+          :id="`${formId}-warning`"
+          class="request-warning"
+          data-testid="request-upload-warning"
+        >
+          {{ t('requests.uploadWarning') }}
+        </p>
         <div class="app-dialog-field">
           <label
             class="fs-label"
@@ -354,9 +361,14 @@ const fileTarget = (r: FileRequest, f: ReceivedFile) =>
             step="1"
             inputmode="numeric"
             :max="MAX_REQUEST_FILES"
-            :placeholder="t('requests.maxFilesPlaceholder', { max: fmtCount(MAX_REQUEST_FILES) })"
-            :aria-describedby="`${formId}-limit-hint`"
+            :aria-describedby="`${formId}-files-hint`"
           >
+          <p
+            :id="`${formId}-files-hint`"
+            class="share-note"
+          >
+            {{ t('requests.maxFilesHint', { max: fmtCount(MAX_REQUEST_FILES), perSender: fmtCount(MAX_REQUEST_FILES_PER_VISITOR) }) }}
+          </p>
         </div>
         <div class="app-dialog-field">
           <label
@@ -371,13 +383,13 @@ const fileTarget = (r: FileRequest, f: ReceivedFile) =>
             min="1"
             step="any"
             inputmode="decimal"
-            :aria-describedby="`${formId}-limit-hint`"
+            :aria-describedby="`${formId}-size-hint`"
           >
           <p
-            :id="`${formId}-limit-hint`"
+            :id="`${formId}-size-hint`"
             class="share-note"
           >
-            {{ t('requests.limitHint', { max: fmtCount(MAX_REQUEST_FILES), perSender: fmtCount(MAX_REQUEST_FILES_PER_VISITOR) }) }}
+            {{ t('requests.maxSizeHint') }}
           </p>
         </div>
         <div class="app-dialog-field">
@@ -438,6 +450,7 @@ const fileTarget = (r: FileRequest, f: ReceivedFile) =>
             type="submit"
             class="button primary"
             :aria-disabled="busy"
+            :aria-describedby="`${formId}-warning`"
           >
             {{ editing === 'new' ? t('requests.create') : t('requests.save') }}
           </button>
@@ -490,16 +503,18 @@ const fileTarget = (r: FileRequest, f: ReceivedFile) =>
             v-else
             class="share-name"
           >{{ f.name }}</span>
-          <span
-            v-if="f.new"
-            class="request-badge"
-          >{{ t('requests.isNew') }}</span>
-          <span class="share-level value-mono">{{ fmtSize(f.size) }}</span>
-          <span
-            v-if="f.uploader"
-            class="share-level"
-          >{{ t('requests.from', { name: f.uploader }) }}</span>
-          <span class="share-level value-mono">{{ fmtDate(f.receivedAt) }}</span>
+          <span class="received-facts">
+            <span
+              v-if="f.new"
+              class="request-badge"
+            >{{ t('requests.isNew') }}</span>
+            <span class="share-level value-mono">{{ fmtSize(f.size) }}</span>
+            <span
+              v-if="f.uploader"
+              class="share-level"
+            >{{ t('requests.from', { name: f.uploader }) }}</span>
+            <span class="share-level value-mono">{{ fmtDate(f.receivedAt) }}</span>
+          </span>
         </li>
       </ul>
       <div class="app-dialog-actions">

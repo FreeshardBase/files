@@ -1,14 +1,14 @@
 import { defineConfig, devices } from '@playwright/test';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { freePort } from './freePort.ts';
+import { assignE2ePorts } from './freePort.ts';
 
-// Config is re-evaluated in worker processes; workers inherit env from the runner, so pick once.
-process.env.E2E_PORT ??= String(await freePort());
-// A second server with the fake cloud provider (#148, e2e/cloudServer.ts); e2e/connections.spec.ts runs against it.
-process.env.E2E_CLOUD_PORT ??= String(await freePort());
-// A third server whose disk reserve is larger than any disk (#320), so every write crosses it; e2e/disk-reserve.spec.ts.
-process.env.E2E_FULL_PORT ??= String(await freePort());
+// Config is re-evaluated in worker processes; workers inherit env from the runner, so pick once. E2E_PORT: the main
+// server. E2E_CLOUD_PORT: a second server with the fake cloud provider (#148, e2e/cloudServer.ts);
+// e2e/connections.spec.ts runs against it. E2E_FULL_PORT: a third server whose disk reserve is larger than any disk
+// (#320), so every write crosses it; e2e/disk-reserve.spec.ts. E2E_IDP_PORT: the fake IdP. All four in one go, so no two
+// of them get the same port.
+await assignE2ePorts(process.env);
 // The main server's log as well as on stdout (globalSetup.ts), so a test can read what the server logged (#298).
 process.env.E2E_SERVER_LOG ??= join(tmpdir(), `files-e2e-server-${process.env.E2E_PORT}.log`);
 

@@ -21,6 +21,8 @@ import { uploadBusy, withUpload } from './uploadLocks.ts';
 export const INTERNAL = '.files';
 export const TEMP_NAME = /^\.[0-9a-f]{16}\.upload$/;
 const TRASH_ID = /^[0-9a-f]{32}$/;
+/** The thumbnail cache's key for a trashed file (files#438): under the reserved area, so no user path can be it. */
+const trashThumbKey = (id: string) => `/${INTERNAL}/trash/${id}`;
 const VERSION_ID = /^[0-9a-f]{32}$/;
 export const UPLOAD_ID = /^[0-9a-f]{32}$/;
 const DAY_MS = 86_400_000;
@@ -540,7 +542,31 @@ export class LocalBackend implements StorageBackend {
     return rows.map((r) => ({
       id: r.id, name: posix.basename(r.original_path), originalPath: r.original_path, type: r.type, size: r.size,
       deletedAt: r.deleted_at, expiresAt: new Date(Date.parse(r.deleted_at) + retentionDays * DAY_MS).toISOString(),
+      ...(r.type === 'file' ? { mime: lookupMime(posix.basename(r.original_path)) } : {}),
     }));
+  }
+
+  /**
+   * The thumbnail of a file in the member's trash (files#438), from the same cache and generators as `thumbnail`; the
+   * type comes from the original name (the bytes are named by the id). A folder has none; an unknown id, or another
+   * member's, is not found.
+   */
+  trashThumbnail(id: string, size: ThumbSize): Promise<Readable | null> {
+    return this.trashThumbnailImpl(id, size).catch(rethrowMapped);
+  }
+
+  private async trashThumbnailImpl(id: string, size: ThumbSize): Promise<Readable | null> {
+    const { thumbs, userId } = this.index;
+    if (!thumbs) throw new Error('this LocalBackend was built without a thumbnail cache');
+    if (!TRASH_ID.test(id)) throw new AppError('VALIDATION');
+    const row = this.trashRow(id);
+    if (!row) throw new AppError('NOT_FOUND');
+    if (row.type !== 'file') throw new AppError('NO_THUMBNAIL');
+    const a = await this.trashBytes(id);
+    const st = await lstat(a).then((s) => s, (e) => { if (isErr(e, 'ENOENT')) throw new AppError('NOT_FOUND'); throw e; });
+    if (!st.isFile()) throw new AppError('NOT_FOUND');
+    return thumbs.get({ userId, path: trashThumbKey(id), abs: a, etag: etagOf(this.index.etagKey, st),
+      mime: lookupMime(posix.basename(row.original_path)) }, size);
   }
 
   /**
@@ -605,7 +631,7 @@ export class LocalBackend implements StorageBackend {
       return rel;
     });
     for (const d of new Set([dirname(dst), trash])) await syncDir(d);
-    await this.forgetThumbs(placed);
+    await this.forgetThumbs(placed, trashThumbKey(id));
     return this.statImpl(placed);
   }
 
@@ -638,6 +664,8 @@ export class LocalBackend implements StorageBackend {
         deleteTrashRefs(db, trashTables, id);
         db.prepare('DELETE FROM trash WHERE id = ? AND user_id = ?').run(id, userId);
       }).immediate();
+      // A thumbnail of something deleted for good must not outlive it (files#438).
+      await this.forgetThumbs(trashThumbKey(id));
       result.purged.push(id);
     }
     await syncDir(trash);
@@ -699,6 +727,12 @@ export class LocalBackend implements StorageBackend {
       return { granted: r.bytes, release };
     });
   }
+
+  /**
+   * Bytes the member may still add under their quota (files#439, factory #478), as the quota check counts them; Infinity
+   * without a quota. Read only, without the member's lock: the overview shows it, nothing is taken.
+   */
+  remainingQuotaBytes(): Promise<number> { return this.remainingQuota(); }
 
   /** The member's quota in bytes as the admin set it (#156), or null for none. */
   quotaBytes(): number | null {

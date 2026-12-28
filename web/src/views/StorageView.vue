@@ -2,7 +2,11 @@
 // The storage overview (#156): the member's shard usage against their quota, split into files, trash, versions and
 // uploads in progress; for the admin the shard's disk with its reserve (#320); each cloud connection's provider quota;
 // and the largest folders of the home. The figures (sizes) are set in the mono face, inside the sentences too (#317);
-// the sentences as plain text stay the usage bars' value text.
+// the sentences as plain text stay the usage bars' value text. The member's own bar is split by kind (files#439, factory
+// #478) against what they use plus what they may still store (`home.free`), so it shows without a quota too; a legend
+// under it names each segment's kind and size, so the colours are never the only key. For the admin, each extra root of
+// FILES_EXTRA_ROOTS (files#449, factory #516: the shard's folder, the apps' data) is a segment of its own, named by its
+// label in the legend; the bar's whole is then the home, the roots and the free space.
 import { computed, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { ConnectionUsage } from '@files/shared';
@@ -12,6 +16,7 @@ import { useConnectionsStore } from '../stores/connections.ts';
 import { folderRoute } from '../api/paths.ts';
 import { formatSize, intlLocale } from '../format.ts';
 import UsageBar from '../components/UsageBar.vue';
+import StackedUsageBar from '../components/StackedUsageBar.vue';
 import { useLocations } from '../location.ts';
 
 const { t, locale } = useI18n();
@@ -36,6 +41,22 @@ const shardText = computed(() => {
     : t('storage.usedOf', { used: size(h.usage.total), total: size(h.quota) });
 });
 const parts = ['files', 'trash', 'versions', 'uploads'] as const;
+// Versions and uploads in progress count towards the usage (#156) and share one segment, so the segments add up.
+type Segment = { key: string; bytes: number; label?: string; tone?: string };
+// Two hatchings in turn tell the roots apart from the home's kinds and from each other.
+const ROOT_TONES = ['root-a', 'root-b'] as const;
+const rootSegments = computed((): Segment[] => (storage.overview?.roots ?? []).map((r, i) =>
+  ({ key: r.source, bytes: r.used, label: r.label, tone: ROOT_TONES[i % ROOT_TONES.length] })));
+const segments = computed((): Segment[] => {
+  const u = home.value!.usage;
+  return [{ key: 'files', bytes: u.files }, { key: 'trash', bytes: u.trash }, { key: 'other', bytes: u.versions + u.uploads },
+    ...rootSegments.value];
+});
+const rootBytes = computed(() => rootSegments.value.reduce((sum, s) => sum + s.bytes, 0));
+// The legend: each segment with bytes, then the free space (always, the bar's empty track).
+const legend = computed((): Segment[] => [...segments.value.filter((s) => s.bytes > 0), { key: 'free', bytes: home.value!.free }]);
+const legendKey = (s: Segment) => (s.label !== undefined ? 'storage.legend.root' : `storage.legend.${s.key}`);
+const legendText = computed(() => legend.value.map((s) => t(legendKey(s), { size: size(s.bytes), label: s.label ?? '' })).join(' · '));
 // The sidebar already loaded the connections; a source it does not know yet is named by its id.
 const nameOf = (c: ConnectionUsage) => {
   const conn = connections.bySource(c.source);
@@ -85,13 +106,37 @@ const cloudText = (q: { used: number; total?: number }) => (q.total === undefine
             >{{ size(home.quota) }}</span>
           </template>
         </i18n-t>
-        <UsageBar
-          v-if="home.quota !== null"
-          :used="home.usage.total"
-          :total="home.quota"
+        <StackedUsageBar
+          :segments="segments"
+          :total="home.usage.total + rootBytes + home.free"
           :label="$t('storage.shardBar')"
-          :text="shardText"
+          :text="`${shardText} · ${legendText}`"
         />
+        <ul class="usage-legend">
+          <li
+            v-for="s in legend"
+            :key="s.key"
+            :data-segment="s.key"
+            :data-tone="s.tone"
+          >
+            <span
+              class="usage-swatch"
+              aria-hidden="true"
+            />
+            <i18n-t
+              :keypath="legendKey(s)"
+              tag="span"
+              scope="global"
+            >
+              <template #label>
+                {{ s.label }}
+              </template>
+              <template #size>
+                <span class="value-mono">{{ size(s.bytes) }}</span>
+              </template>
+            </i18n-t>
+          </li>
+        </ul>
         <dl
           class="storage-breakdown"
           :aria-label="$t('storage.breakdown')"
@@ -177,64 +222,67 @@ const cloudText = (q: { used: number; total?: number }) => (q.total === undefine
         </div>
       </template>
 
-      <h2 class="storage-heading">
-        {{ $t('storage.clouds') }}
-      </h2>
-      <p
-        v-if="storage.overview.connections.length === 0"
-        class="recent-empty"
-      >
-        {{ $t('storage.noClouds') }}
-      </p>
-      <ul
-        v-else
-        class="storage-clouds"
-      >
-        <li
-          v-for="c in storage.overview.connections"
-          :key="c.source"
-          class="storage-source"
+      <!-- files#439: the cloud part only where the shell shows cloud accounts at all (#434). -->
+      <template v-if="connections.cloudsOffered">
+        <h2 class="storage-heading">
+          {{ $t('storage.clouds') }}
+        </h2>
+        <p
+          v-if="storage.overview.connections.length === 0"
+          class="recent-empty"
         >
-          <span class="storage-name">{{ nameOf(c) }}</span>
-          <template v-if="c.quota">
-            <i18n-t
-              :keypath="c.quota.total === undefined ? 'storage.cloudUsedNoLimit' : 'storage.usedOf'"
-              tag="p"
+          {{ $t('storage.noClouds') }}
+        </p>
+        <ul
+          v-else
+          class="storage-clouds"
+        >
+          <li
+            v-for="c in storage.overview.connections"
+            :key="c.source"
+            class="storage-source"
+          >
+            <span class="storage-name">{{ nameOf(c) }}</span>
+            <template v-if="c.quota">
+              <i18n-t
+                :keypath="c.quota.total === undefined ? 'storage.cloudUsedNoLimit' : 'storage.usedOf'"
+                tag="p"
+                class="storage-figures"
+                scope="global"
+              >
+                <template #used>
+                  <span class="value-mono">{{ size(c.quota.used) }}</span>
+                </template>
+                <template #total>
+                  <span
+                    v-if="c.quota.total !== undefined"
+                    class="value-mono"
+                  >{{ size(c.quota.total) }}</span>
+                </template>
+              </i18n-t>
+              <UsageBar
+                v-if="c.quota.total !== undefined"
+                :used="c.quota.used"
+                :total="c.quota.total"
+                :label="$t('storage.cloudBar', { name: nameOf(c) })"
+                :text="cloudText(c.quota)"
+              />
+            </template>
+            <p
+              v-else-if="c.quota === null"
               class="storage-figures"
-              scope="global"
             >
-              <template #used>
-                <span class="value-mono">{{ size(c.quota.used) }}</span>
-              </template>
-              <template #total>
-                <span
-                  v-if="c.quota.total !== undefined"
-                  class="value-mono"
-                >{{ size(c.quota.total) }}</span>
-              </template>
-            </i18n-t>
-            <UsageBar
-              v-if="c.quota.total !== undefined"
-              :used="c.quota.used"
-              :total="c.quota.total"
-              :label="$t('storage.cloudBar', { name: nameOf(c) })"
-              :text="cloudText(c.quota)"
-            />
-          </template>
-          <p
-            v-else-if="c.quota === null"
-            class="storage-figures"
-          >
-            {{ $t('storage.cloudUnknown') }}
-          </p>
-          <p
-            v-else-if="c.error"
-            class="storage-error"
-          >
-            {{ $t(`errors.${c.error.code}`) }}
-          </p>
-        </li>
-      </ul>
+              {{ $t('storage.cloudUnknown') }}
+            </p>
+            <p
+              v-else-if="c.error"
+              class="storage-error"
+            >
+              {{ $t(`errors.${c.error.code}`) }}
+            </p>
+          </li>
+        </ul>
+      </template>
 
       <h2 class="storage-heading">
         {{ $t('storage.largest') }}

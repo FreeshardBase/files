@@ -23,10 +23,13 @@ import { useFavouritesStore } from '../stores/favourites.ts';
 import { useCommentsStore } from '../stores/comments.ts';
 
 // `rootLabel`: the name of the source's root as the breadcrumbs show it ("My storage", a share, a cloud account).
-const props = defineProps<{ source: string; entry: Entry; access: Access; rootLabel: string; returnFocus?: HTMLElement | null }>();
+// `limited`: an item of an extra root (files#449, factory #516): only its details and the caller's own access, no
+// comments, tags, versions, favourite or sharing (the server refuses all of them for `root:*`).
+const props = defineProps<{ source: string; entry: Entry; access: Access; rootLabel: string; returnFocus?: HTMLElement | null;
+  limited?: boolean }>();
 const emit = defineEmits<{ close: []; share: []; restored: [entry: Entry] }>();
 const { t, locale } = useI18n();
-const own = !props.source.startsWith('share:');
+const own = !props.source.startsWith('share:') && !props.limited;
 const shares = ref<Share[] | null>(null);
 const error = ref('');
 const whoId = useId();
@@ -47,8 +50,10 @@ async function toggleFavourite() {
 }
 
 // The tabs. The thread is loaded with the drawer, so the tab's name carries the count before it is opened.
-const TABS = ['details', 'comments'] as const;
-type Tab = (typeof TABS)[number];
+const ALL_TABS = ['details', 'comments'] as const;
+type Tab = (typeof ALL_TABS)[number];
+// An extra root's item has no comments (files#449): its drawer keeps the details tab alone.
+const TABS: readonly Tab[] = props.limited ? ['details'] : ALL_TABS;
 const tab = ref<Tab>('details');
 const tabsId = useId();
 const tabId = (x: Tab) => `${tabsId}-${x}`;
@@ -66,6 +71,7 @@ const commentsStore = useCommentsStore();
 const comments = ref<Comment[] | null>(null);
 const commentsError = ref('');
 onMounted(async () => {
+  if (props.limited) return;
   try { comments.value = await commentsStore.thread(props.source, props.entry.path); }
   catch (e) {
     if (!(e instanceof ApiFailure)) throw e;
@@ -173,6 +179,7 @@ onMounted(async () => {
         <dd>{{ location }}</dd>
       </dl>
       <TagEditor
+        v-if="!limited"
         :source="source"
         :path="entry.path"
         :name="entry.name"
@@ -221,7 +228,7 @@ onMounted(async () => {
         {{ t('share.onlyYou') }}
       </p>
       <VersionHistory
-        v-if="entry.type === 'file'"
+        v-if="entry.type === 'file' && !limited"
         :source="source"
         :entry="entry"
         @restored="emit('restored', $event)"
@@ -235,6 +242,7 @@ onMounted(async () => {
     </p>
     <template #actions>
       <button
+        v-if="!limited"
         type="button"
         class="button star-button"
         :aria-pressed="favourite"

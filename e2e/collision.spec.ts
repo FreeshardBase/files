@@ -70,10 +70,9 @@ test('the collision dialog traps focus, locks the page scroll, and Esc closes it
 
   await page.keyboard.press('Escape');
   await expect(dialog(page)).toHaveCount(0);
-  // On the phone the toolbar's "Upload" is the menu button that stands in for the hidden picker (#245).
-  await expect(info.project.name.startsWith('mobile')
-    ? page.getByRole('button', { name: /^(Hochladen|Upload)$/ }).and(page.locator('[aria-haspopup="menu"]'))
-    : page.getByTestId('upload-input')).toBeFocused();
+  // The toolbar's "Upload" is a menu button on the desktop (files#434 part 2) and on the phone (#245); the focus goes
+  // back to the one that is visible.
+  await expect(page.getByRole('button', { name: /^(Hochladen|Upload)$/ }).and(page.locator('[aria-haspopup="menu"]'))).toBeFocused();
   await expect(status(page)).toContainText(/0 von 1|0 of 1/);
   expect(await download(page, name)).toBe('old'); // Esc skips
   // Without the dialog the same wheel scrolls, so the zero above was the lock and not a page that cannot scroll.

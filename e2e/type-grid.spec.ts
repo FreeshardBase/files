@@ -71,6 +71,11 @@ test.beforeEach(async ({ page }) => {
 test.afterEach(async ({ page }) => {
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
+test.beforeEach(async ({ page }) => {
+  // files#434: the cloud pages show only where a provider is offered; the main server has none, so it is answered here.
+  await page.route(/\/api\/v1\/connections(\?|$)/, (r) => (r.request().method() === 'GET'
+    ? r.fulfill({ json: { items: [], providers: [{ id: 'fake', name: 'Fake Cloud' }] } }) : r.fallback()));
+});
 
 test('every view title is an h2 of the scale; section headings are h3, the share heading stays small (#239 H1)', async ({ page }, info) => {
   for (const scheme of SCHEMES) {

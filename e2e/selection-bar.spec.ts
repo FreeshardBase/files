@@ -287,8 +287,9 @@ test('#404 with a selection the German crumbs are cut with ellipses and never ov
   const headers = { 'x-csrf-token': csrfToken, origin: new URL(page.url()).origin };
   const putLocale = async (locale: 'de-du' | null) =>
     expect((await page.request.put('/api/v1/settings', { headers, data: { locale, theme: 'system' } })).status()).toBe(200);
-  const dir = `Projekte-404-${tag(info)}`;
-  const sub = 'Steuer 2026';
+  // Names long enough that the crumbs must give way even with the bar wrapped to its widest button (#422).
+  const dir = `Projekte-und-Unterlagen-mit-einem-langen-Ordnernamen-404-${tag(info)}`;
+  const sub = 'Steuer 2026 – Belege, Quittungen und Kontoauszüge';
   for (const path of [`/${dir}`, `/${dir}/${sub}`]) {
     expect((await page.request.post('/api/v1/sources/home/mkdir', { headers, data: { path } })).status()).toBe(201);
   }
@@ -330,3 +331,78 @@ test('#404 with a selection the German crumbs are cut with ellipses and never ov
     expect(del.status(), await del.text()).toBe(204);
   }
 });
+
+// #421: the bar's "Clear selection" button goes away with the selection; the focus returns to the list, not to <body>.
+test('#421 after "Clear selection" the keyboard focus is back on a row of the list', async ({ page }, info) => {
+  await page.goto('/');
+  await expect(page.getByRole('navigation', { name: /Pfad|Path/ })).toBeVisible();
+  const { csrfToken } = await (await page.request.get('/api/v1/me')).json();
+  const headers = { 'x-csrf-token': csrfToken, origin: new URL(page.url()).origin };
+  const dir = `selclear421-${tag(info)}`;
+  expect((await page.request.post('/api/v1/sources/home/mkdir', { headers, data: { path: `/${dir}` } })).status()).toBe(201);
+  try {
+    for (const name of ['a.txt', 'b.txt', 'c.txt']) {
+      const r = await page.request.put(`/api/v1/sources/home/content?path=${encodeURIComponent(`/${dir}/${name}`)}&onCollision=fail`,
+        { headers: { ...headers, 'content-type': 'application/octet-stream' }, data: Buffer.from(name) });
+      expect(r.status()).toBe(201);
+    }
+    await page.goto(`/home/${encodeURIComponent(dir)}`);
+    await expect(page.locator('tbody tr')).toHaveCount(3);
+    await row(page, 'a.txt').getByRole('checkbox').check();
+    await row(page, 'b.txt').getByRole('checkbox').check();
+    await expect(bar(page).locator('.selection-count')).toHaveText(/^2 (ausgewählt|selected)$/);
+
+    await page.getByRole('button', { name: /^(Auswahl aufheben|Clear selection)$/ }).focus();
+    await page.keyboard.press('Enter');
+    await expect(bar(page)).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => document.activeElement?.closest('tbody tr') !== null)).toBe(true);
+    // The focus sits on a row itself (the list's tab stop), so arrow keys go on from there.
+    expect(await page.evaluate(() => document.activeElement?.tagName)).toBe('TR');
+  } finally {
+    const del = await page.request.post('/api/v1/sources/home/delete', { data: { paths: [`/${dir}`] }, headers });
+    expect(del.status(), await del.text()).toBe(204);
+  }
+});
+
+// #422: a selection in a folder one level deep does not cut the first crumb while the toolbar row has room for it; the
+// bar wraps instead, and the current crumb is not stretched beyond its text.
+for (const locale of ['de-du', 'en'] as const) {
+  test(`#422 with a selection the first crumb keeps its full text (${locale})`, async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop-chrome', 'desktop layout, measured in Chromium');
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+    await expect(page.getByRole('navigation', { name: /Pfad|Path/ })).toBeVisible();
+    const { csrfToken } = await (await page.request.get('/api/v1/me')).json();
+    const headers = { 'x-csrf-token': csrfToken, origin: new URL(page.url()).origin };
+    const putLocale = async (l: 'de-du' | 'en' | null) =>
+      expect((await page.request.put('/api/v1/settings', { headers, data: { locale: l, theme: 'system' } })).status()).toBe(200);
+    const dir = `Projekte${locale === 'en' ? 'E' : 'D'}${info.repeatEachIndex}${info.retry}`;
+    expect((await page.request.post('/api/v1/sources/home/mkdir', { headers, data: { path: `/${dir}` } })).status()).toBe(201);
+    const put = await page.request.put(`/api/v1/sources/home/content?path=${encodeURIComponent(`/${dir}/notiz.txt`)}&onCollision=fail`,
+      { headers: { ...headers, 'content-type': 'application/octet-stream' }, data: Buffer.from('notiz') });
+    expect(put.status()).toBe(201);
+    await putLocale(locale);
+    try {
+      await page.goto(`/home/${encodeURIComponent(dir)}`);
+      await row(page, 'notiz.txt').getByRole('checkbox').check();
+      await expect(bar(page)).toBeVisible();
+      const crumbs = page.getByRole('navigation', { name: locale === 'en' ? 'Path' : 'Pfad' });
+      const first = crumbs.locator('a').first();
+      await expect(first).toHaveText(locale === 'en' ? 'My storage' : 'Mein Speicher');
+      const m = await first.evaluate((e) => ({ scrollWidth: e.scrollWidth, clientWidth: e.clientWidth }));
+      expect(m.scrollWidth, JSON.stringify(m)).toBeLessThanOrEqual(m.clientWidth);
+      // The current crumb is as wide as its text, not stretched to 8rem.
+      const current = crumbs.locator('a[aria-current="page"]');
+      await expect(current).toHaveText(dir);
+      const c = await current.evaluate((e) => {
+        const r = document.createRange(); r.selectNodeContents(e);
+        return { box: e.getBoundingClientRect().width, text: r.getBoundingClientRect().width };
+      });
+      expect(c.box, JSON.stringify(c)).toBeLessThanOrEqual(c.text + 1);
+    } finally {
+      await putLocale(null);
+      const del = await page.request.post('/api/v1/sources/home/delete', { data: { paths: [`/${dir}`] }, headers });
+      expect(del.status(), await del.text()).toBe(204);
+    }
+  });
+}

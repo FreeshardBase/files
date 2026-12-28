@@ -1,5 +1,6 @@
 import { hkdfSync } from 'node:crypto';
 import { z } from 'zod';
+import { parseExtraRoots } from './storage/extraRoots.ts';
 import { parseReserve } from './storage/diskReserve.ts';
 
 // The shard's app template only provides `{{ secret('…') }}` (32 alphanumeric characters), so the
@@ -61,6 +62,9 @@ const Schema = z.object({
   FILES_SOURCE_TIMEOUT_MS: z.coerce.number().int().min(1).max(600_000).default(10_000),
   // The duplicate finder's budget (#216): bytes per second it may read from the home to hash files, over all scans.
   FILES_DUPLICATE_SCAN_BYTES_PER_SECOND: z.coerce.number().int().min(1024).default(32 * 1024 ** 2),
+  // Further folders the admin browses beside the homes (files#449, factory #516), as a JSON list of
+  // {id, label, path, mode: "ro"|"rw", hide?: [names]}. Unset: none (a standalone Files has none). See storage/extraRoots.ts.
+  FILES_EXTRA_ROOTS: z.string().optional(),
   FILES_PORT: z.coerce.number().int().min(0).max(65535).default(3005),
   FILES_LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug']).default('info'),
   // The shard's OAuth client at Google (#149). Optional as a pair: without it Google Drive is not offered.
@@ -104,6 +108,8 @@ export function loadConfig(env: Record<string, string | undefined>) {
     throw new ConfigError(r.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`));
   }
   const e = r.data;
+  const extraRoots = parseExtraRoots(e.FILES_EXTRA_ROOTS, e.FILES_DATA_DIR);
+  if (!Array.isArray(extraRoots)) throw new ConfigError(extraRoots.problems.map((p) => `FILES_EXTRA_ROOTS: ${p}`));
   return {
     publicUrl: e.FILES_PUBLIC_URL,
     dataDir: e.FILES_DATA_DIR,
@@ -126,6 +132,7 @@ export function loadConfig(env: Record<string, string | undefined>) {
     versions: { maxCount: e.FILES_VERSIONS_MAX_COUNT, maxBytes: e.FILES_VERSIONS_MAX_BYTES },
     sourceTimeoutMs: e.FILES_SOURCE_TIMEOUT_MS,
     duplicateScanBytesPerSecond: e.FILES_DUPLICATE_SCAN_BYTES_PER_SECOND,
+    extraRoots,
     port: e.FILES_PORT,
     logLevel: e.FILES_LOG_LEVEL,
     google: e.FILES_GOOGLE_CLIENT_ID !== undefined && e.FILES_GOOGLE_CLIENT_SECRET !== undefined

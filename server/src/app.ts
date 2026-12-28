@@ -29,6 +29,7 @@ import type { ConnectedBackend } from './storage/backend.ts';
 import type { User } from './users.ts';
 import { ThumbnailCache } from './storage/thumbnails.ts';
 import { thumbsDir } from './paths.ts';
+import { openRootsIndex, type RootsIndex } from './storage/rootsIndex.ts';
 import { CloudConnections } from './cloud/connections.ts';
 import { systemClock, type Clock, type Provider } from './cloud/oauth.ts';
 import { googleDriveProvider } from './cloud/googleDrive.ts';
@@ -63,7 +64,9 @@ declare module 'fastify' {
    */
   interface FastifyContextConfig { public?: boolean; appPassword?: boolean }
   interface FastifyInstance { deps: { config: Config; db: Db; pathTables: readonly PathTable[]; trashTables: readonly TrashTable[];
-    thumbs: ThumbnailCache; disk: DiskReserve; connections: Connections; cloud: CloudConnections; transfers: TransferEngine; duplicates: DuplicateFinder } }
+    thumbs: ThumbnailCache; disk: DiskReserve; connections: Connections; cloud: CloudConnections; transfers: TransferEngine; duplicates: DuplicateFinder;
+    /** The extra roots' own index (files#449); only when FILES_EXTRA_ROOTS sets any. */
+    roots?: RootsIndex } }
 }
 
 /** A member's own cloud connections as backends: `conn:<id>` resolves only among these, as do search and shares. */
@@ -125,7 +128,10 @@ export async function buildApp({ config, db, extend, logStream, onRoute, pathTab
   const thumbs = new ThumbnailCache({ db, dir: thumbsDir(config.dataDir), capBytes: config.thumbCacheBytes, timeoutMs: config.thumbTimeoutMs, disk });
   const cloud = new CloudConnections({ db, key: config.encryptionKey, providers, clock, pathTables,
     redirectUri: new URL(CONNECT_CALLBACK_PATH, config.publicUrl).href });
-  const deps: FastifyInstance['deps'] = { config, db, pathTables, trashTables, thumbs, disk, cloud,
+  const roots = openRootsIndex(config, disk);
+  // No job, transfer or expiry touches an extra root (v1), so closing its database needs no ordering against them.
+  if (roots) app.addHook('onClose', async () => { roots.db.close(); });
+  const deps: FastifyInstance['deps'] = { config, db, pathTables, trashTables, thumbs, disk, cloud, ...(roots ? { roots } : {}),
     connections: connections ?? (async (user) => cloud.backends(user.id)), transfers: undefined as unknown as TransferEngine,
     duplicates: undefined as unknown as DuplicateFinder };
   deps.transfers = new TransferEngine(deps, app.log);
@@ -133,7 +139,7 @@ export async function buildApp({ config, db, extend, logStream, onRoute, pathTab
   app.decorate('deps', deps);
   // listen() and inject() both wait for onReady, so no upload can be in flight while orphaned temp files are removed.
   app.addHook('onReady', async () => {
-    await sweepUploadTemps(config.dataDir, app.log); await thumbs.sweep(app.log);
+    await sweepUploadTemps(config.dataDir, app.log); await thumbs.sweep(app.log); await roots?.thumbs.sweep(app.log);
     clearReservations(db);
   });
   // Expiry starts once the sweep is done and is awaited on close, so it never runs against a closed database.

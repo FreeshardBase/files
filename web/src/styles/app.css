@@ -56,6 +56,15 @@ a:where(:hover) { text-decoration: underline; }
 
 /* The page grid (#239): the sidebar's width (200 px of content, its padding and hairline) is shared with the header, so
    the search field in the header starts on the edge of the page column below it. */
+/* #369: the skip link is the shell's first Tab stop. It sits above the page's top edge until the keyboard focuses it, then
+   shows top left on the surface tone with the teal focus ring. At least 44 px high, so on a phone it is a touch target too. */
+.skip-link {
+  position: absolute; top: var(--space-2); left: var(--space-2); z-index: 100; padding: 0 var(--space-3);
+  display: inline-flex; align-items: center; box-sizing: border-box; min-height: 44px; min-width: 44px;
+  background: var(--surface); border-radius: var(--radius-control); transform: translateY(-200%);
+}
+.skip-link:focus-visible { transform: none; }
+.app-main:focus { outline: none; }
 .app-shell { display: flex; flex-direction: column; min-height: 100%; --nav-width: 240px; }
 .app-header {
   display: flex; align-items: center; gap: var(--space-3);
@@ -63,13 +72,13 @@ a:where(:hover) { text-decoration: underline; }
   background: var(--surface); border-bottom: var(--border-w) solid var(--border);
 }
 /* The header's padding equals the main area's, so title width plus gap is the sidebar's width. */
-/* Calendar's header (#244): the app's line folder glyph (the PWA icon) at 22 px and the name in the teal line colour. */
+/* Calendar's header (#244): the app icon (files#431, /icons/icon.svg) at 22 px and the name in the teal line colour. */
 .app-title {
   flex: none; box-sizing: border-box; width: calc(var(--nav-width) - var(--space-3));
   display: inline-flex; align-items: center; gap: var(--space-2);
   font: 600 var(--fs-h3) var(--font-ui); color: var(--line);
 }
-.icon.app-logo { width: 22px; height: 22px; }
+.app-logo { display: block; flex: none; width: auto; height: 22px; }
 /* The signed-in member (#160, #244): an initial in the guide's 24 px avatar, the display name beside it, quiet; the
    name is the tooltip too. On the phone only the initial stays (the name stays for screen readers). */
 .app-user {
@@ -90,6 +99,28 @@ a:where(:hover) { text-decoration: underline; }
   padding: 2px 6px; border: var(--border-w) solid var(--border-cool); border-radius: 4px;
 }
 .app-main { flex: 1; min-width: 0; padding: var(--space-5); }
+/* Key badges while Alt is held (files#433): the key in the mono face on the list's hairline box, at the button's top
+   right corner, over everything around it and never taking a click or moving the layout. */
+.icon-button:has(> .key-hint) { position: relative; }
+.key-hint {
+  position: absolute; top: -8px; right: -6px; z-index: 6; pointer-events: none; white-space: nowrap;
+  font: 400 var(--fs-mono)/1.3 var(--font-mono); letter-spacing: var(--ls-mono); color: var(--ink);
+  padding: 0 4px; background: var(--surface); border: var(--border-w) solid var(--border-cool); border-radius: 4px;
+}
+/* The pinned shortcuts list (files#433): a 320 px column right of the main area behind a hairline, no scrim, the list
+   staying in view while the page scrolls. App.vue only shows it while the 960 px page column still fits beside it. */
+/* files#446: the column takes the body's height and never sets it (contain: size), so the list can no longer lengthen
+   the page by the header's height; the list scrolls in itself, no higher than the column or the window. */
+.shortcuts-pinned {
+  flex: none; box-sizing: border-box; width: 320px; border-left: var(--border-w) solid var(--border); contain: size;
+}
+.shortcuts-pinned:focus { outline: none; }
+.shortcuts-pinned-inner {
+  position: sticky; top: 0; box-sizing: border-box; max-height: min(100%, 100dvh); overflow-y: auto; padding: var(--space-5) var(--space-4);
+}
+.shortcuts-pinned-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-3); }
+.shortcuts-pinned-title { margin: 0; font-size: var(--fs-h3); font-weight: 600; }
+.shortcuts-pin-note { margin: var(--space-3) 0 0; color: var(--ink-muted); font-size: var(--fs-small); }
 
 /* Source sidebar: a quiet column on the surface tone; the current place is marked by a teal hairline, never a fill. */
 .app-body { flex: 1; display: flex; }
@@ -97,6 +128,16 @@ a:where(:hover) { text-decoration: underline; }
   flex: none; box-sizing: border-box; width: var(--nav-width); display: flex; flex-direction: column; gap: var(--space-1);
   padding: var(--space-4) var(--space-3);
   background: var(--surface); border-right: var(--border-w) solid var(--border);
+}
+/* Beside the page the sidebar scrolls on its own (files#442): a long list of smart folders never lengthens the page,
+   and bringing an entry into view moves only the sidebar, never the open view. Below it the column keeps its tone. */
+@media (min-width: 601px) {
+  .app-body:has(> .app-nav) {
+    background: linear-gradient(to right, var(--surface) calc(var(--nav-width) - var(--border-w)), var(--border) 0 var(--nav-width), transparent 0);
+  }
+  /* files#446: the sidebar stretches to the body, at most the window high, and its content never sets the body's height
+     (contain: size): beneath the header it used to reach a window's height and so lengthened a short page. */
+  .app-nav { position: sticky; top: 0; contain: size; max-height: 100vh; overflow-y: auto; }
 }
 /* The left edge is square, so the current place's 2 px bar stays straight instead of a curved bracket (#244). */
 .app-nav a {
@@ -193,7 +234,8 @@ a:where(:hover) { text-decoration: underline; }
 .page.page-narrow { max-width: 720px; }
 
 /* ---- trash and recent views (the recent list reuses the trash list's columns) ---- */
-.recent-empty { color: var(--ink-muted); }
+/* Every non-folder empty sentence is muted (DESIGN.md "Empty states", #424). */
+.recent-empty, .favourites-empty { color: var(--ink-muted); }
 /* The type scale (#239): the view title is h2, a section heading h3, the small heading in a dialog stays small. */
 .view-title { margin: 0; font-size: var(--fs-h2); font-weight: 600; }
 .view-title:focus { outline: none; }
@@ -347,6 +389,13 @@ a:where(:hover) { text-decoration: underline; }
 .details-facts dd { margin: 0; overflow-wrap: anywhere; }
 /* Public links (#147): the share dialog's link list and form, and the visitor's share page; see DESIGN.md */
 .fs-link-rows .share-level { flex-basis: 100%; }
+/* One card per entry (hairline all round, tile radius, a gap between cards, no shadow, no fill): the share dialog's
+   public links (files#436) and both sections of "My shares" (files#448). Only lists that name the class, never
+   .fs-entry-list or .fs-link-rows as such, which the version history, the drawer and the file requests share. */
+.fs-cards { display: grid; gap: var(--space-2); }
+.fs-cards li, .fs-cards li:last-child {
+  padding: var(--space-3); border: var(--border-w) solid var(--border); border-radius: var(--radius-tile);
+}
 .link-address { flex: 1 1 100%; box-sizing: border-box; font-family: var(--font-mono); font-size: var(--fs-mono); }
 .link-buttons { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .link-form { margin-top: var(--space-3); padding-top: var(--space-3); border-top: var(--border-w) solid var(--border); }
@@ -370,6 +419,9 @@ a:where(:hover) { text-decoration: underline; }
 .mine-rows .share-name { flex-basis: 100%; }
 /* File requests (#217): the member's list with its badge of new files, and the visitor's drop zone; see DESIGN.md */
 .request-list .share-level { flex-basis: 100%; }
+/* A received file (#390): icon | name, the facts on a muted line under the name's text, never under the icon. */
+.received-list li { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+.received-list .received-facts { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
 .request-badge, .nav-badge {
   flex: none; padding: 0 var(--space-2); border: var(--border-w) solid var(--accent); border-radius: 999px;
   font-size: var(--fs-small); font-variant-numeric: tabular-nums; color: var(--accent);
@@ -385,7 +437,10 @@ a:where(:hover) { text-decoration: underline; }
 .request-drop.dragging { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, transparent); }
 .request-progress { flex: 1 1 120px; accent-color: var(--accent); }
 @media (max-width: 600px) {
-  .link-actions .button, .link-unlock .button { flex: 1 1 auto; justify-content: center; min-height: 44px; }
+  .link-actions .button { flex: 1 1 auto; justify-content: center; min-height: 44px; }
+  /* #426: the unlock form is a plain block, so its field and button span the column by width, not by flex */
+  .link-unlock .fs-field { max-width: none; }
+  .link-unlock .fs-input, .link-unlock .button { width: 100%; justify-content: center; min-height: 44px; }
 }
 @media (max-width: 600px) {
   .share-option { min-height: 44px; display: flex; align-items: center; }
@@ -417,6 +472,10 @@ a:where(:hover) { text-decoration: underline; }
   background: var(--bg); border: var(--border-w) solid var(--border); border-radius: var(--radius-control);
 }
 .preview-nav { display: flex; align-items: center; gap: var(--space-2); margin-right: auto; }
+/* Previous/next as arrow icons (files#435), and the download with its icon in front of the text. */
+.preview-step .icon { background: var(--ink); }
+.icon-button.preview-step[aria-disabled='true'] { opacity: 0.45; cursor: default; }
+.app-dialog-actions a.button .icon { width: 16px; height: 16px; background: currentColor; }
 .preview-position { font-family: var(--font-mono); font-size: var(--fs-mono); letter-spacing: var(--ls-mono); color: var(--ink-muted); white-space: nowrap; }
 .button[aria-disabled='true'] { opacity: 0.45; cursor: default; }
 .pdf-view { align-self: stretch; display: flex; flex-direction: column; align-items: center; gap: var(--space-3); }
@@ -551,11 +610,12 @@ a:where(:hover) { text-decoration: underline; }
 /* The link around a name may shrink below its longest word (#336); the name breaks it instead of widening the row. It
    keeps 8rem (or the whole block, if narrower) beside its tag chips, which cut their text instead. */
 .file-list .name-inner > a, .file-list .name-inner > .link { min-width: min(100%, 8rem); }
-/* A row's name is a bare link; a link styled as a button ("Open", "Open folder") keeps the button look (#238). */
-.file-list a:not(.button), .file-list .link {
+/* A row's name is a bare link; a link styled as a button ("Open", "Open folder") keeps the button look (#238), a link
+   styled as an icon button (Favourites' "Open folder", files#447) its icon-button look. */
+.file-list a:not(.button, .icon-button), .file-list .link {
   color: var(--ink); text-decoration: none; font: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left;
 }
-.file-list a:not(.button):hover, .file-list .link:hover { color: var(--line); text-decoration: underline; }
+.file-list a:not(.button, .icon-button):hover, .file-list .link:hover { color: var(--line); text-decoration: underline; }
 /* A row under the pointer takes a 3 % ink tint (#238); a selected row keeps its teal tint. */
 .file-list tbody tr:not(.virtual-spacer, .selected):hover { background: color-mix(in srgb, var(--ink) 3%, transparent); }
 /* Sortable headers (#226): the label is the button; the sorted column is teal with an arrow, like the current view. */
@@ -665,18 +725,19 @@ a:where(:hover) { text-decoration: underline; }
   .toolbar:has(.selection-bar) .toolbar-actions { display: none; }
   /* A row or tile scrolled into sight (#406) stops below the sticky toolbar (its height measured in FolderPane). */
   .folder:has(.selection-bar) :is(.file-list tbody tr, .gallery-tile) { scroll-margin-top: var(--toolbar-height, 0px); }
-  /* The bar stays beside the title (#212 added "Add tag"): the crumbs give way and the last one is cut with an ellipsis
-     while the selection lasts, but keep 8rem for it; a bar wider than the rest (German, two panes) wraps onto a second
-     row inside the page column instead of scrolling the page sideways (#365). */
+  /* The bar stays beside the title (#212 added "Add tag"): a bar wider than the rest (German, two panes) wraps onto
+     further rows inside the page column instead of scrolling the page sideways (#365). The crumbs keep their own width
+     and the bar takes the rest, so it wraps before a crumb is cut (#422); only when even its widest button does not fit
+     beside them do the crumbs give way, down to 8rem. */
   .toolbar:has(.selection-bar) { flex-wrap: nowrap; }
-  .toolbar:has(.selection-bar) .selection-bar { flex: 0 1 auto; min-width: 0; }
-  .toolbar:has(.selection-bar) .breadcrumbs { flex: 1 1 auto; min-width: 8rem; flex-wrap: nowrap; overflow: hidden; white-space: nowrap; }
+  .toolbar:has(.selection-bar) .selection-bar { flex: 1 1 0; min-width: min-content; }
+  .toolbar:has(.selection-bar) .breadcrumbs { flex: 0 1 auto; min-width: 8rem; flex-wrap: nowrap; overflow: hidden; white-space: nowrap; }
   /* Every crumb is cut with its own ellipsis, never overflowing into the "/" (#404); the earlier crumbs give way
-     first, the current one keeps 8rem. */
+     first. The current one is never stretched beyond its text (#422) and is cut only above 8rem. */
   .toolbar:has(.selection-bar) .breadcrumbs > * { min-width: 0; flex-shrink: 100; }
   .toolbar:has(.selection-bar) .breadcrumbs a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .toolbar:has(.selection-bar) .breadcrumbs .sep { flex: none; }
-  .toolbar:has(.selection-bar) .breadcrumbs a[aria-current='page'] { flex-shrink: 1; min-width: 8rem; }
+  .toolbar:has(.selection-bar) .breadcrumbs a[aria-current='page'] { flex: 0 0 auto; max-width: max(8rem, 100% - 6rem); }
   /* A pane of two (~550 px) has no room for the bar beside the title: there the bar takes its own full-width rows
      under the title, right-aligned, and the title keeps its full width (#383). */
   .workspace.dual .pane .toolbar:has(.selection-bar) { flex-wrap: wrap; }
@@ -693,19 +754,24 @@ a:where(:hover) { text-decoration: underline; }
   :is(.file-list tbody tr, .gallery-tile) { scroll-margin-bottom: var(--selection-bar-height, 0px); }
 }
 
-.upload-buttons { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 /* The phone toolbar (#245): sort menu, view switch and one "Upload" menu (files, folder, new folder) on one row, so the
-   list starts right under it; the three buttons it stands in for stay on the desktop. */
+   list starts right under it; the desktop keeps "New folder" and its own "Upload" menu (files#434 part 2). */
 .item-menu.add-menu { display: none; }
 .menu-trigger .icon { width: 16px; height: 16px; background: currentColor; }
 @media (max-width: 600px) {
   .toolbar-actions:has(.add-menu) { flex-wrap: nowrap; width: 100%; }
   .toolbar-actions:has(.add-menu) .sort-menu { flex: 1 1 auto; min-width: 0; }
-  .toolbar-actions .new-folder-button, .toolbar-actions .upload-buttons { display: none; }
+  .toolbar-actions .new-folder-button, .item-menu.upload-menu { display: none; }
   .item-menu.add-menu { display: flex; flex: none; }
 }
-/* Desktop drop: the folder area takes the dashed teal hairline of a drop target. */
-.folder.drop-active { outline: 1.5px dashed var(--line); outline-offset: var(--space-2); border-radius: var(--radius-tile); }
+/* A drop into the open folder (files from the desktop, or items dragged over from the other pane, #218): the folder's
+   contents take the dashed teal hairline of a drop target, drawn inside their own box, so it never runs over the crumbs
+   or the toolbar and a scrolling pane never cuts it off (files#440). It takes no pointer events, so the drag's
+   enter/leave stay with the rows and the section. */
+.folder.drop-active .folder-content::after, .folder.items-over .folder-content::after {
+  content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  border: 1.5px dashed var(--line); border-radius: var(--radius-tile);
+}
 .drop-hint { margin: 0 0 var(--space-3); color: var(--line); font-size: var(--fs-small); }
 
 /* Upload panel: a sheet under the folder's toolbar (above the page on other views), one row per file with a thin teal
@@ -764,6 +830,25 @@ a:where(:hover) { text-decoration: underline; }
 .usage-bar > span[data-used='true'] { min-width: 2px; }
 .usage-percent { flex: none; color: var(--ink-muted); }
 .usage-bar[data-high='true'] > span { background: var(--danger); }
+/* The member's bar split by kind (files#439, factory #478): files in `--data`, the trash in muted ink, versions and
+   uploads in ink, each at least 3:1 on the track in both themes; the empty track is the free space. A kind without bytes
+   has no segment. Every segment keeps a 2 px sliver; the flex row takes that from the others, never past the track. From
+   90 % only the percentage turns red, so the colours stay the legend's. The legend repeats each kind and size in words. */
+.usage-stacked { display: flex; }
+.usage-stacked > span { flex: 0 1 auto; min-width: 2px; }
+.usage-stacked > [data-segment='trash'], .usage-legend [data-segment='trash'] .usage-swatch { background: var(--ink-muted); }
+.usage-stacked > [data-segment='other'], .usage-legend [data-segment='other'] .usage-swatch { background: var(--ink); }
+/* files#449 (factory #516): the admin's extra roots as hatched segments in the gauge colours, one hatching each in turn,
+   so they stay apart from the home's solid kinds without a new colour; the legend names each root. */
+.usage-stacked > [data-tone='root-a'], .usage-legend [data-tone='root-a'] .usage-swatch {
+  background: repeating-linear-gradient(135deg, var(--data) 0 3px, var(--ink) 3px 6px); }
+.usage-stacked > [data-tone='root-b'], .usage-legend [data-tone='root-b'] .usage-swatch {
+  background: repeating-linear-gradient(135deg, var(--ink-muted) 0 3px, var(--ink) 3px 6px); }
+.usage-percent[data-high='true'] { color: var(--danger); }
+.usage-legend { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); list-style: none; margin: var(--space-2) 0 0; padding: 0; font-size: var(--fs-small); }
+.usage-legend li { display: inline-flex; align-items: center; gap: var(--space-1); }
+.usage-swatch { flex: none; width: 10px; height: 10px; border-radius: 2px; background: var(--data); }
+.usage-legend [data-segment='free'] .usage-swatch { background: var(--border-cool); }
 .storage-breakdown { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); margin: var(--space-3) 0 0; }
 .storage-breakdown dt { font: 600 var(--fs-label)/1.4 var(--font-ui); text-transform: uppercase; letter-spacing: var(--ls-label); color: var(--ink-muted); }
 .storage-breakdown dd { margin: 0; font-variant-numeric: tabular-nums; }
@@ -804,6 +889,8 @@ a:where(:hover) { text-decoration: underline; }
 .action-lost p { margin: 0; }
 /* The admin's warning that the shard's disk is almost full (#320): the same line, the sentence in danger, the link on. */
 .disk-warning { color: var(--danger); flex-wrap: wrap; }
+/* File request dialog (factory #467): anyone with the link can upload, said where the link is made. */
+.request-warning { color: var(--danger); margin: 0 0 var(--space-3); }
 /* Share target (#158): the migration wizard's column; the shared files as a hairline list with sizes in the mono face. */
 .share-target-files { list-style: none; margin: 0 0 var(--space-4); padding: 0; border-top: var(--border-w) solid var(--border); }
 .share-target-files li {
@@ -836,12 +923,27 @@ a:where(:hover) { text-decoration: underline; }
 .picker-more { margin-top: var(--space-2); }
 .picker-new-folder { margin-top: var(--space-3); }
 .picker-new-folder-actions { display: flex; justify-content: flex-end; gap: var(--space-2); }
+/* "New share" in My shares (factory #498, files#436 part 1b): one radio row per item, the chosen one in the selection
+   tint (never amber); a folder's "Open folder" chevron at the row's right edge. */
+.share-pick-row { display: flex; align-items: center; gap: var(--space-2); }
+.share-pick-row[data-selected='true'] { background: color-mix(in srgb, var(--data) 9%, transparent); }
+.share-pick-option {
+  display: flex; flex: 1 1 auto; align-items: center; gap: var(--space-2); min-width: 0; min-height: 40px;
+  padding: var(--space-2) var(--space-1); color: var(--ink); cursor: pointer;
+}
+.share-pick-option input { flex: none; margin: 0; }
+.share-pick-option .icon { flex: none; }
+.share-pick-name { min-width: 0; overflow-wrap: anywhere; }
+.share-pick-open { flex: none; }
+.mine-actions { margin: 0 0 var(--space-3); }
 @media (max-width: 600px) {
   .move-to-crumbs .crumb { min-height: 44px; }
   .move-to-action { min-height: 44px; }
 }
 @media (max-width: 600px) {
   .picker-folder { min-height: 44px; }
+  .share-pick-option, .share-pick-crumbs .crumb, .share-pick-action, .mine-new { min-height: 44px; }
+  .share-pick-open { width: 44px; height: 44px; }
   .migrate-actions .button { flex: 1 1 auto; justify-content: center; min-height: 44px; }
 }
 /* Transfer panel (#152): the same sheet; a job that ended with errors lists its failed items under its row. */
@@ -870,8 +972,10 @@ a:where(:hover) { text-decoration: underline; }
 
 /* Item action menu (menu button pattern): a sheet-like popup, hairline border, no shadow. */
 .item-menu { position: relative; display: flex; justify-content: flex-end; }
+/* Border box (files#447): a link or label styled as an icon button is as tall as a <button> one, whose box the browser
+   already sizes so; otherwise the phone's 44 px minimum adds the padding (68 px beside the star in Favourites). */
 .icon-button {
-  display: inline-flex; align-items: center; justify-content: center; padding: 6px;
+  display: inline-flex; align-items: center; justify-content: center; padding: 6px; box-sizing: border-box;
   border: var(--border-w) solid transparent; border-radius: var(--radius-control); background: transparent; cursor: pointer;
 }
 .icon-button:hover, .icon-button[aria-expanded='true'] { border-color: var(--border-cool); }
@@ -960,6 +1064,13 @@ a:where(:hover) { text-decoration: underline; }
   background: var(--ink-muted);
   --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.5'%3E%3Ccircle cx='5.5' cy='12' r='1.25'/%3E%3Ccircle cx='12' cy='12' r='1.25'/%3E%3Ccircle cx='18.5' cy='12' r='1.25'/%3E%3C/svg%3E");
 }
+/* The preview's previous/next (files#435). */
+.icon-chevron-left {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.5 6l-6 6 6 6'/%3E%3C/svg%3E");
+}
+.icon-chevron-right {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.5 6l6 6-6 6'/%3E%3C/svg%3E");
+}
 /* A button that opens a menu (#245). */
 .icon-chevron-down {
   --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9.5l6 6 6-6'/%3E%3C/svg%3E");
@@ -1022,6 +1133,10 @@ a:where(:hover) { text-decoration: underline; }
 .icon-search {
   --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6'/%3E%3Cpath d='M15 15l5 5'/%3E%3C/svg%3E");
 }
+/* A smart folder (files#442): the folder outline with a filter funnel of three shortening lines, not the search lens. */
+.icon-smart-folder {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'/%3E%3Cpath d='M8 11h8M9.5 13.75h5M11 16.5h2'/%3E%3C/svg%3E");
+}
 .icon-shared {
   --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='8' r='3.25'/%3E%3Cpath d='M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5'/%3E%3Ccircle cx='17' cy='9' r='2.5'/%3E%3Cpath d='M16 14.2c2.4-.3 4.1 1.2 4.5 3.8'/%3E%3C/svg%3E");
 }
@@ -1057,6 +1172,14 @@ a:where(:hover) { text-decoration: underline; }
 .phone-app .trash-note { margin-top: 0; }
 .phone-steps { margin: 0; padding-left: var(--space-5); overflow-wrap: anywhere; }
 .phone-steps li + li { margin-top: var(--space-1); }
+/* The computer guides under the WebDAV address (files#441): one collapsed block per system, steps as on the phone page. */
+.desktop-guides-heading { margin: var(--space-4) 0 var(--space-2); font-size: var(--fs-body); font-weight: 600; }
+.desktop-guide { margin-bottom: var(--space-2); }
+.desktop-guide summary { cursor: pointer; min-height: 32px; display: list-item; }
+.desktop-guide[open] { margin-bottom: var(--space-4); }
+.desktop-guide .phone-steps { margin: var(--space-2) 0; }
+.desktop-guide-title { margin: var(--space-3) 0 0; font-size: var(--fs-body); font-weight: 600; }
+.desktop-guide .trash-note { margin: var(--space-2) 0 0; }
 /* Language and theme (#159): each a radio group under a label, saved on change. */
 .settings-choices { border: 0; margin: 0 0 var(--space-4); padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); }
 .settings-choices legend { padding: 0; margin-bottom: var(--space-2); float: left; width: 100%; }
@@ -1085,6 +1208,11 @@ a:where(:hover) { text-decoration: underline; }
 .star-button { display: inline-flex; align-items: center; gap: var(--space-2); }
 .star-button .icon { width: 16px; height: 16px; }
 .favourite-unavailable { display: block; font-size: var(--fs-small); color: var(--danger); }
+/* Favourites (files#447): a narrow location with "Open folder" beside it; the filled star removes the favourite.
+   The tag list shares .favourites-list, so the rules hold for the Favourites page only. */
+.page.favourites .origin-line { display: flex; align-items: center; gap: var(--space-1); min-width: 0; }
+.page.favourites .origin-text { font-size: var(--fs-small); }
+.page.favourites .open-folder .icon, .page.favourites .star-toggle .icon { width: 18px; height: 18px; }
 
 /* Tags (#212): an outlined pill in the ink tone with a dot in the tag's colour, one of five guide tokens (DESIGN.md). */
 .tag-chips { display: flex; flex-wrap: wrap; gap: var(--space-1); margin: 0; padding: 0; list-style: none; min-width: 0; }
@@ -1165,6 +1293,11 @@ a.tag-chip:hover, .tag-chip a:hover { color: var(--line); }
 .comment-badge .icon { width: 14px; height: 14px; background: currentColor; }
 
 /* Smart folders (#214): one group per place, titled like a search group; a failed place says so in its group. */
+/* A smart folder's page (files#442): a kind line over the title and a muted line of what it shows. */
+.smart-title { min-width: 0; }
+.smart-kind { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-1); }
+.smart-kind .icon { width: 16px; height: 16px; }
+.smart-criteria { margin: calc(-1 * var(--space-2)) 0 var(--space-4); font-size: var(--fs-small); color: var(--ink-muted); overflow-wrap: anywhere; }
 .nav-smart-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .smart-group { margin-top: var(--space-5); }
 .smart-group-title { margin: 0 0 var(--space-2); font-size: var(--fs-small); font-weight: 600; color: var(--ink-muted); }
@@ -1323,7 +1456,6 @@ a.tag-chip:hover, .tag-chip a:hover { color: var(--line); }
 .workspace.dual .page { max-width: none; }
 /* The upload and transfer sheets above two panes span them too, so both end at the right pane's edge (#389). */
 .app-main:has(.workspace.dual) .upload-panel { max-width: none; }
-.folder.items-over { outline: 1.5px dashed var(--line); outline-offset: calc(-1 * var(--space-1)); border-radius: var(--radius-tile); }
 .settings-hint { margin: 0 0 var(--space-2) calc(18px + var(--space-2)); color: var(--ink-muted); font-size: var(--fs-small); }
 /* Tabs (#219): a strip over each pane's folder, the open tab joined to the content under the hairline. */
 .workspace.tabbed:not(.dual) { max-width: 960px; }

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The member's local trash: restore (with the collision dialog), delete permanently, empty. Cloud sources use the
 // provider's own trash and never show up here.
-import { nextTick, onMounted, ref } from 'vue';
+import { nextTick, onMounted, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { TrashItem } from '@files/shared';
 import { useTrashStore } from '../stores/trash.ts';
@@ -13,6 +13,7 @@ import ConfirmDialog from '../components/ConfirmDialog.vue';
 import NameText from '../components/NameText.vue';
 import RowSkeleton from '../components/RowSkeleton.vue';
 import { parentOf, useLocations } from '../location.ts';
+import { hasThumbnail, pageThumb, trashThumbnailHref } from '../preview.ts';
 
 const { t, locale } = useI18n();
 const trash = useTrashStore();
@@ -27,6 +28,8 @@ onMounted(() => { void trash.load(); });
 const { folderLabel: label } = useLocations();
 const folderLabel = (p: string) => label('home', p);
 const size = (n: number) => formatSize(n, intlLocale(locale.value));
+// The same thumbnail as in the list (files#438); one that fails to load gives way to the line icon.
+const thumbFailed = reactive(new Set<string>());
 
 const fail = (e: unknown) => {
   if (!(e instanceof ApiFailure)) throw e;
@@ -127,19 +130,6 @@ async function confirmed() {
       @cancel="confirming = null"
     />
     <p
-      class="status"
-      role="status"
-      aria-live="polite"
-    >
-      {{ status }}
-      <RouterLink
-        v-if="restoredTo"
-        :to="folderRoute('home', restoredTo)"
-      >
-        {{ $t('trash.openFolder') }}
-      </RouterLink>
-    </p>
-    <p
       v-if="failure"
       class="upload-failures"
       role="alert"
@@ -153,7 +143,10 @@ async function confirmed() {
     >
       {{ $t(`errors.${trash.error.code}`) }}
     </p>
-    <p v-else-if="trash.items.length === 0">
+    <p
+      v-else-if="trash.items.length === 0"
+      class="recent-empty"
+    >
       {{ $t('trash.empty') }}
     </p>
     <table
@@ -188,7 +181,18 @@ async function confirmed() {
         >
           <td class="name">
             <div class="name-inner">
+              <img
+                v-if="hasThumbnail(item) && !thumbFailed.has(item.id)"
+                class="row-thumb"
+                :data-page="pageThumb(item)"
+                :src="trashThumbnailHref(item, 128)"
+                alt=""
+                loading="lazy"
+                draggable="false"
+                @error="thumbFailed.add(item.id)"
+              >
               <span
+                v-else
                 class="icon"
                 :class="item.type === 'directory' ? 'icon-folder' : 'icon-file'"
                 aria-hidden="true"
@@ -229,5 +233,19 @@ async function confirmed() {
         </tr>
       </tbody>
     </table>
+    <!-- Under the content, as in Favourites (#408): an empty status line above it would push the content down (#423). -->
+    <p
+      class="status"
+      role="status"
+      aria-live="polite"
+    >
+      {{ status }}
+      <RouterLink
+        v-if="restoredTo"
+        :to="folderRoute('home', restoredTo)"
+      >
+        {{ $t('trash.openFolder') }}
+      </RouterLink>
+    </p>
   </section>
 </template>

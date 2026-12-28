@@ -48,15 +48,25 @@ function onDrop(e: DragEvent, path: string) {
         aria-hidden="true"
         class="sep"
       >/</span>
+      <!-- The current crumb is this pane's last one, not the route's: with two panes the address is the focused pane's
+           place, so RouterLink's own aria-current marked a crumb of the other pane (files#440). -->
       <RouterLink
+        v-slot="{ href, navigate }"
         :to="p.to"
-        :class="{ 'drop-target': over === p.path }"
-        @dragenter="onDragOver($event, p)"
-        @dragover="onDragOver($event, p)"
-        @dragleave="onDragLeave($event, p.path)"
-        @drop="onDrop($event, p.path)"
+        custom
       >
-        {{ p.name ?? (rootLabel || $t('nav.breadcrumbRoot')) }}
+        <a
+          :href="href"
+          :aria-current="i === parts.length - 1 ? 'page' : undefined"
+          :class="{ 'drop-target': over === p.path }"
+          @click="navigate"
+          @dragenter="onDragOver($event, p)"
+          @dragover="onDragOver($event, p)"
+          @dragleave="onDragLeave($event, p.path)"
+          @drop="onDrop($event, p.path)"
+        >
+          {{ p.name ?? (rootLabel || $t('nav.breadcrumbRoot')) }}
+        </a>
       </RouterLink>
       <span
         v-if="i === 0 && rootNote"

@@ -8,8 +8,13 @@ import type { Entry } from '@files/shared';
 export type ItemAction = 'download' | 'favourite' | 'share' | 'details' | 'rename' | 'cut' | 'copy' | 'trash'
   | 'copyToOther' | 'moveToOther' | 'moveTo' | 'copyTo';
 // `toOther`: a second pane takes items (#218): copying there only reads the items, moving there also changes this source.
+// `source`: in an extra root `root:<id>` (files#449) nothing that hangs rows off an item or starts a transfer is offered.
 export type ItemProps = { entries: Entry[]; selected: string[]; editable: boolean; shareable: boolean; starred: string[];
-  toOther?: boolean };
+  toOther?: boolean; source?: string };
+
+/** The actions an extra root (files#449, factory #516) never offers: no favourite, no picker or transfer across places. */
+export const ROOT_LIMITED: ReadonlySet<ItemAction> = new Set<ItemAction>(['share', 'favourite', 'moveTo', 'copyTo',
+  'copyToOther', 'moveToOther']);
 type Emits = {
   open: (e: Entry) => void; select: (paths: string[]) => void; paste: () => void;
   // `from`: the menu button the action was chosen in, for a dialog to give the focus back to (#339).
@@ -48,12 +53,12 @@ export function useItemActions(props: ItemProps, emit: Emits,
 
   // The guide's dropdown order (PDF p.18, #241): what opens or looks at the item, then what changes it, then the
   // destructive action alone under a hairline.
-  const menuItems = computed(() => ([
+  const menuItems = computed(() => (([
     'download', ...(props.shareable ? ['share'] as const : []), 'details',
     ...(props.editable ? ['rename', 'cut', 'copy', 'moveTo'] as const : []), 'copyTo',
     ...(props.toOther ? ['copyToOther', ...(props.editable ? ['moveToOther'] as const : [])] as const : []),
     'favourite', ...(props.editable ? ['trash'] as const : []),
-  ] as const).map((id) => ({ id, label: t(`actions.${id}`), danger: id === 'trash' })));
+  ] as const).filter((id) => !(props.source?.startsWith('root:') && ROOT_LIMITED.has(id)))).map((id) => ({ id, label: t(`actions.${id}`), danger: id === 'trash' })));
   // The favourite entry says what choosing it does to this item (#155).
   const starredSet = computed(() => new Set(props.starred));
   const isFavourite = (e: Entry) => starredSet.value.has(e.path);

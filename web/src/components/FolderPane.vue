@@ -15,7 +15,7 @@ import { downloadHref, folderRoute, sourceApi } from '../api/paths.ts';
 import ShareDialog from './ShareDialog.vue';
 import DetailsDrawer from './DetailsDrawer.vue';
 import FileList from './FileList.vue';
-import { useLongPress, wantsNativeMenu, type ItemAction } from '../itemActions.ts';
+import { ROOT_LIMITED, useLongPress, wantsNativeMenu, type ItemAction } from '../itemActions.ts';
 import Breadcrumbs from './Breadcrumbs.vue';
 import UploadButton from './UploadButton.vue';
 import ItemMenu, { type MenuItem } from './ItemMenu.vue';
@@ -33,6 +33,7 @@ import StateAlert from './StateAlert.vue';
 import RowSkeleton from './RowSkeleton.vue';
 import { useUploadsStore, type PickedFile } from '../stores/uploads.ts';
 import { useConnectionsStore } from '../stores/connections.ts';
+import { useRootsStore } from '../stores/roots.ts';
 import { useTransfersStore } from '../stores/transfers.ts';
 import { useFavouritesStore } from '../stores/favourites.ts';
 import { useSortStore } from '../stores/sort.ts';
@@ -44,6 +45,7 @@ import { acceptDrag, acceptFileDrag, drag, droppedFiles, droppedPaths, pendingDr
 import { sortEntries } from '../sort.ts';
 import { intlLocale } from '../format.ts';
 import { previewKind } from '../preview.ts';
+import KeyHint from './KeyHint.vue';
 
 const props = defineProps<{ tabId: string; source: string; path: string; view: View; focused: boolean; select: string | null;
   other: OtherPane | null; tabs: boolean }>();
@@ -142,7 +144,7 @@ onUnmounted(() => { barObserver.disconnect(); toolbarObserver.disconnect(); });
 const shareName = ref<string | null>(null);
 watch(source, async (s) => {
   shareName.value = null;
-  if (s === 'home' || s.startsWith('conn:')) return;
+  if (s === 'home' || s.startsWith('conn:') || s.startsWith('root:')) return;
   try {
     const root = await api.get<Entry>(`${sourceApi(s)}/stat`, { path: '/' });
     if (source.value === s) shareName.value = root.name;
@@ -152,8 +154,19 @@ watch(source, async (s) => {
 }, { immediate: true });
 // A connection (#148) is named after its provider; the account is a muted note beside the root crumb (#244).
 const connection = computed(() => connections.bySource(source.value));
+// An extra root (files#449, factory #516: the shard's folder, the apps' data), only ever the admin's. In v1 it offers
+// what the source routes do (open, download, details, and with `edit` new folder, upload by PUT, rename, cut/copy and
+// paste within it, trash), nothing that hangs rows off an item or starts a transfer: no share, link, request, favourite,
+// tag, comment, version, "Move to…"/"Copy to…", batch rename, copy to the other pane, and no paste or drop from or to
+// another source. The server refuses all of those for `root:*` anyway; the UI does not offer them.
+const roots = useRootsStore();
+const extraRoot = computed(() => source.value.startsWith('root:'));
+const isRootSource = (s: string) => s.startsWith('root:');
+/** Whether items may go from `from` to `to`: only a transfer job crosses sources, and none touches an extra root. */
+const crossOk = (from: string, to: string) => from === to || (!isRootSource(from) && !isRootSource(to));
 const rootLabel = computed(() => source.value === 'home' ? t('nav.breadcrumbRoot')
   : source.value.startsWith('conn:') ? (connection.value?.providerName ?? t('nav.connections'))
+  : extraRoot.value ? (roots.bySource(source.value)?.label ?? source.value)
   : (shareName.value ?? t('nav.shared')));
 const rootNote = computed(() => connection.value?.account ?? '');
 const folderName = computed(() => path.value === '/' ? (source.value === 'home' ? t('nav.home') : rootLabel.value) : path.value.split('/').pop()!);
@@ -162,7 +175,7 @@ const folderName = computed(() => path.value === '/' ? (source.value === 'home' 
 // upload wherever they may change things: the home, their own connections (#149) and shares with `edit` (#208).
 const editable = computed(() => folder.access === 'edit' && folder.source === source.value);
 const own = computed(() => source.value === 'home');
-const shareable = computed(() => !source.value.startsWith('share:'));
+const shareable = computed(() => !source.value.startsWith('share:') && !extraRoot.value);
 // A folder that failed to open offers nothing to do in it (#240): its toolbar is gone and the alert says why.
 const canUpload = computed(() => (own.value || editable.value) && !folder.error);
 const atHome = computed(() => source.value === 'home' && path.value === '/');
@@ -222,6 +235,7 @@ const gallery = ref<InstanceType<typeof GalleryGrid>>();
 const conflict = ref<{ name: string; remaining: number; returnFocus?: HTMLElement | null; answer: (c: CollisionChoice) => void } | null>(null);
 const uploadButton = ref<InstanceType<typeof UploadButton>>();
 const addMenu = ref<InstanceType<typeof ItemMenu>>();
+const uploadMenu = ref<InstanceType<typeof ItemMenu>>();
 const list = ref<InstanceType<typeof FileList>>();
 
 // `?select=<path>` (a search result, #145): once this folder's list is in, that item is selected and focused.
@@ -305,6 +319,13 @@ async function settle(at: { source: string; dir: string }) {
   if (!conflict.value && !renaming.value && (document.activeElement === document.body || !document.activeElement)) {
     (view.value === 'gallery' ? gallery.value : list.value)?.focus();
   }
+}
+
+// The clear button disappears with the selection it clears, so the focus goes back to the list's active row (#421).
+async function clearSelection() {
+  selected.value = [];
+  await nextTick();
+  (view.value === 'gallery' ? gallery.value : list.value)?.focus();
 }
 
 // Uploads run in the uploads store (resumable, one panel); failures are summarised there, so this only reports the
@@ -426,11 +447,17 @@ const addItems = computed<MenuItem[]>(() => [
   { id: 'folder', label: t('upload.folderButton') },
   { id: 'mkdir', label: t('folder.newFolder') },
 ]);
-// A dialog opened by an upload returns to the upload control the member can see: the file input of the desktop's
-// "Upload", or on the phone the menu button that stands in for it.
+// The desktop toolbar's one "Upload" (files#434 part 2): a menu of the same two pickers, without "New folder", which
+// has its own button there.
+const uploadItems = computed<MenuItem[]>(() => [
+  { id: 'files', label: t('upload.menuFiles') },
+  { id: 'folder', label: t('upload.menuFolder') },
+]);
+// A dialog opened by an upload returns to the upload control the member can see: the desktop's "Upload" menu button,
+// or on the phone the one that also holds "New folder".
 function uploadFocus(): HTMLElement | undefined {
-  const input = uploadButton.value?.input;
-  return input?.parentElement?.checkVisibility() ? input : addMenu.value?.trigger ?? input;
+  const desktop = uploadMenu.value?.trigger;
+  return desktop?.checkVisibility() ? desktop : addMenu.value?.trigger ?? desktop;
 }
 function onAdd(id: string) {
   if (id === 'files') uploadButton.value!.input!.click();
@@ -535,13 +562,13 @@ async function batchRename(req: RenameRequest) {
 // Tags (#212): the chips of this folder's items come with every listing; "Add tag" puts one tag on the whole selection
 // (all or nothing), and a refusal stays in the dialog with the typed name.
 const tagStore = useTagsStore();
-watch(() => folder.entries, () => { if (!folder.error) void tagStore.loadFolder(folder.source, folder.path); });
+watch(() => folder.entries, () => { if (!folder.error && !isRootSource(folder.source)) void tagStore.loadFolder(folder.source, folder.path); });
 const folderTags = computed(() => tagStore.folder.source === source.value && tagStore.folder.path === path.value
   ? tagStore.folder.byPath : {});
 const tagging = ref<{ entries: Entry[]; error: string | null; busy: boolean } | null>(null);
 // Comments (#213): the badges of this folder's items come with every listing; the drawer's thread keeps them current.
 const commentStore = useCommentsStore();
-watch(() => folder.entries, () => { if (!folder.error) void commentStore.loadFolder(folder.source, folder.path); });
+watch(() => folder.entries, () => { if (!folder.error && !isRootSource(folder.source)) void commentStore.loadFolder(folder.source, folder.path); });
 const folderComments = computed(() => commentStore.folder.source === source.value && commentStore.folder.path === path.value
   ? commentStore.folder.byPath : {});
 async function addTag(name: string) {
@@ -582,6 +609,7 @@ async function toggleFavourite(e: Entry) {
 }
 
 function onAction(action: ItemAction, entries: Entry[], from?: HTMLElement) {
+  if (extraRoot.value && ROOT_LIMITED.has(action)) return; // a key or a stale menu: not offered in an extra root
   if (action === 'moveTo' || action === 'copyTo') {
     picking.value = { mode: action === 'moveTo' ? 'move' : 'copy', source: folder.source, dir: folder.path, entries,
       returnFocus: from ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null) };
@@ -599,7 +627,7 @@ function onAction(action: ItemAction, entries: Entry[], from?: HTMLElement) {
   }
 }
 // Within one source items move and copy directly; from another source they become a transfer job (#152).
-const canPaste = computed(() => editable.value && clipboard.items !== null);
+const canPaste = computed(() => editable.value && clipboard.items !== null && crossOk(clipboard.items.source, folder.source));
 async function paste() {
   const clip = clipboard.items;
   if (!clip || !canPaste.value || acting.value) return;
@@ -663,7 +691,7 @@ watch(() => transfers.lastSettled, (j) => {
 // or a spring-loaded drag, #338) are copied, as between two drives of a desktop file manager (Shift moves: the transfer
 // job's copy, verify, delete), with the collision question asked against the target folder.
 async function onDrop(paths: string[], dir: string, from: string, mode: DropMode) {
-  if (!editable.value || acting.value) return;
+  if (!editable.value || acting.value || !crossOk(from, folder.source)) return;
   const items = paths.map((p) => ({ path: p, name: baseName(p) }));
   if (from === folder.source) { void transfer(mode, items.map((x) => ({ from: x.path, name: x.name })), dir); return; }
   acting.value = true;
@@ -704,7 +732,8 @@ async function toOther(mode: 'move' | 'copy', entries = selectedEntries.value) {
     acting.value = false;
   }
 }
-const canCopyOther = computed(() => props.other?.editable === true);
+const canCopyOther = computed(() => props.other?.editable === true && crossOk(source.value, props.other.source)
+  && !extraRoot.value && !isRootSource(props.other.source));
 
 // "Move to…" / "Copy to…" (#339): the folder picker across all places. Into this source the items move or copy directly
 // with the collision question; into another one a transfer job runs (a move is copy, verify, delete), asked against the
@@ -816,13 +845,25 @@ defineExpose({
           @click="creating = { error: null, busy: false }"
         >
           {{ $t('folder.newFolder') }}
+          <KeyHint shortcut="newFolder" />
         </button>
         <UploadButton
           v-if="canUpload"
           ref="uploadButton"
           @files="upload"
         />
-        <!-- On the phone this menu stands in for the three buttons above, so the toolbar keeps one row (#245). -->
+        <!-- One "Upload" with "Files…" and "Folder…" (files#434 part 2); hidden on the phone, where the next menu has
+             it all. -->
+        <ItemMenu
+          v-if="canUpload"
+          ref="uploadMenu"
+          class="upload-menu"
+          :label="$t('upload.button')"
+          :text="$t('upload.button')"
+          :items="uploadItems"
+          @select="onAdd"
+        />
+        <!-- On the phone this menu stands in for the two controls above, so the toolbar keeps one row (#245). -->
         <ItemMenu
           v-if="canUpload"
           ref="addMenu"
@@ -852,7 +893,7 @@ defineExpose({
           class="icon-button clear-selection"
           :aria-label="$t('actions.clearSelection')"
           :title="$t('actions.clearSelection')"
-          @click="selected = []"
+          @click="clearSelection"
         >
           <span
             class="icon icon-close"
@@ -877,7 +918,7 @@ defineExpose({
               {{ $t('actions.rename') }}
             </button>
             <button
-              v-else
+              v-else-if="!extraRoot"
               type="button"
               class="button batch-rename-button"
               @click="openBatchRename"
@@ -899,14 +940,17 @@ defineExpose({
               {{ $t('actions.copy') }}
             </button>
             <button
+              v-if="!extraRoot"
               type="button"
               class="button"
               :disabled="acting"
               @click="onAction('moveTo', selectedEntries)"
             >
               {{ $t('actions.moveTo') }}
+              <KeyHint shortcut="moveTo" />
             </button>
             <button
+              v-if="!extraRoot"
               type="button"
               class="button tag-button"
               :aria-label="$t('tags.addToSelection')"
@@ -920,12 +964,14 @@ defineExpose({
             </button>
           </template>
           <button
+            v-if="!extraRoot"
             type="button"
             class="button"
             :disabled="acting"
             @click="onAction('copyTo', selectedEntries)"
           >
             {{ $t('actions.copyTo') }}
+            <KeyHint shortcut="copyTo" />
           </button>
           <!-- Two panes (#218): straight into the folder the other pane shows. -->
           <template v-if="canCopyOther">
@@ -956,6 +1002,7 @@ defineExpose({
             @click="onAction('trash', selectedEntries)"
           >
             {{ $t('actions.trash') }}
+            <KeyHint shortcut="trash" />
           </button>
         </template>
         <template v-if="clipboard.items && canPaste">
@@ -1059,6 +1106,7 @@ defineExpose({
       :entry="detailsEntry"
       :access="folder.access"
       :root-label="rootLabel"
+      :limited="extraRoot"
       @close="details = null"
       @share="shareFromDetails"
       @restored="onRestored"
@@ -1160,16 +1208,8 @@ defineExpose({
             :class="atHome ? 'icon-upload' : 'icon-folder'"
             aria-hidden="true"
           />
-          <p>{{ $t(atHome ? 'folder.emptyHome' : 'folder.empty') }}</p>
-          <!-- The toolbar's file picker, so an upload from here is the same upload. -->
-          <button
-            v-if="canUpload"
-            type="button"
-            class="button primary"
-            @click="uploadButton?.input?.click()"
-          >
-            {{ $t('upload.button') }}
-          </button>
+          <!-- files#434: no upload button of its own; the sentence points to the toolbar's "Upload" and to dragging. -->
+          <p>{{ $t(atHome ? 'folder.emptyHome' : canUpload ? 'folder.emptyUpload' : 'folder.empty') }}</p>
         </div>
         <GalleryGrid
           v-else-if="view === 'gallery'"

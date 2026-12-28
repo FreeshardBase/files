@@ -1,10 +1,13 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { join } from 'node:path';
 import { errorStatus, MemberId, SetQuotaRequest, type ConnectionUsage, type DiskStatus, type MemberUsage, type MemberUsageList,
-  type StorageOverview } from '@files/shared';
+  type RootInfo, type RootList, type RootUsage, type StorageOverview } from '@files/shared';
 import { requireAdmin, requireUser } from '../auth/guard.ts';
 import { AppError } from '../errors.ts';
 import { homeBackend, homeOf } from '../storage/resolveSource.ts';
+import type { ExtraRoot } from '../storage/extraRoots.ts';
+import { treeSize } from '../storage/local.ts';
 
 /** How many of the largest folders the overview lists. */
 export const LARGEST_FOLDERS = 10;
@@ -16,6 +19,19 @@ const MEMBERS = 'SELECT id, display_name AS displayName, email, role, quota_byte
 // Only the admin (role from the OIDC claim) reads another member's usage or sets a quota; everyone else gets FORBIDDEN.
 export async function registerStorageRoutes(app: FastifyInstance): Promise<void> {
   const { db } = app.deps;
+
+  // files#449 (factory #516): the extra roots only ever for the admin; anyone else gets none, not even their labels.
+  const rootsFor = (role: string): ExtraRoot[] => (role === 'admin' ? app.deps.config.extraRoots : []);
+  const info = (r: ExtraRoot): RootInfo => ({ source: `root:${r.id}`, label: r.label, access: r.mode === 'rw' ? 'edit' : 'read' });
+  // Measured on disk like the home: every regular file, the root's trash included, its hidden names not (on the shard
+  // they are Files' own data, already in the homes).
+  const rootUsage = async (r: ExtraRoot): Promise<RootUsage> =>
+    ({ ...info(r), used: await treeSize(r.path, new Set(r.hide.map((n) => join(r.path, n)))) });
+
+  app.get('/api/v1/roots', async (req): Promise<RootList> => {
+    const { user } = requireUser(req);
+    return { items: rootsFor(user.role).map(info) };
+  });
 
   // Every connection is asked at once; one that fails is reported with its error code (logged when unexpected), and
   // the home and the other connections still answer.
@@ -35,7 +51,13 @@ export async function registerStorageRoutes(app: FastifyInstance): Promise<void>
         return { source, error: { code } };
       }
     }));
-    return { home: { usage: await home.usage(), quota: home.quotaBytes(), largest: home.largestFolders(LARGEST_FOLDERS) }, connections };
+    // files#439 (factory #478): what the member may still store, the smaller of the quota's rest and the disk's bytes
+    // above the reserve. `left()` is only read, not under `serialized()`, so a page view never waits for or blocks writes.
+    const [usage, quotaLeft, diskLeft, roots] = await Promise.all([home.usage(), home.remainingQuotaBytes(), app.deps.disk.left(),
+      Promise.all(rootsFor(user.role).map(rootUsage))]);
+    const free = Math.max(0, Math.min(quotaLeft, diskLeft));
+    return { home: { usage, quota: home.quotaBytes(), free, largest: home.largestFolders(LARGEST_FOLDERS) }, connections,
+      ...(roots.length ? { roots } : {}) };
   });
 
   const view = async (r: MemberRow): Promise<MemberUsage> => ({
