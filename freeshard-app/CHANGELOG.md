@@ -9,6 +9,12 @@ Upstream-Commit + Patch-Satz); die Patches sind seitdem normale Commits auf `mai
 
 Auf main, noch in keinem Tag (kommt mit dem nächsten Release).
 
+## 1.3.1
+
+Getaggt 2026-12-28: `files-v1.3.1` → `c21dcd29` (factory #531), erstes Release aus diesem Repository. **Benötigt
+shard_core `>=0.47.0`** (unverändert seit 1.2.0). Im Tag-Commit stehen die folgenden Einträge noch unter
+„Unveröffentlicht“; dieser Abschnitt trägt die Versionszuordnung nach.
+
 - Release-Ort (factory #531): Paket und Image entstehen ab jetzt in FreeshardBase/files aus dem Tag-Commit selbst
   (`freeshard-app/release/build.sh`, ohne Patch-Schritt); Image `ghcr.io/freeshardbase/files` statt
   `ghcr.io/shardwright/files`. NOTICE nennt Repository und Commit statt Upstream-Commit und Patch-Liste.
