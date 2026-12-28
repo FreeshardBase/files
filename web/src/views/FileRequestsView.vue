@@ -354,9 +354,14 @@ const fileTarget = (r: FileRequest, f: ReceivedFile) =>
             step="1"
             inputmode="numeric"
             :max="MAX_REQUEST_FILES"
-            :placeholder="t('requests.maxFilesPlaceholder', { max: fmtCount(MAX_REQUEST_FILES) })"
-            :aria-describedby="`${formId}-limit-hint`"
+            :aria-describedby="`${formId}-files-hint`"
           >
+          <p
+            :id="`${formId}-files-hint`"
+            class="share-note"
+          >
+            {{ t('requests.maxFilesHint', { max: fmtCount(MAX_REQUEST_FILES), perSender: fmtCount(MAX_REQUEST_FILES_PER_VISITOR) }) }}
+          </p>
         </div>
         <div class="app-dialog-field">
           <label
@@ -371,13 +376,13 @@ const fileTarget = (r: FileRequest, f: ReceivedFile) =>
             min="1"
             step="any"
             inputmode="decimal"
-            :aria-describedby="`${formId}-limit-hint`"
+            :aria-describedby="`${formId}-size-hint`"
           >
           <p
-            :id="`${formId}-limit-hint`"
+            :id="`${formId}-size-hint`"
             class="share-note"
           >
-            {{ t('requests.limitHint', { max: fmtCount(MAX_REQUEST_FILES), perSender: fmtCount(MAX_REQUEST_FILES_PER_VISITOR) }) }}
+            {{ t('requests.maxSizeHint') }}
           </p>
         </div>
         <div class="app-dialog-field">

@@ -195,8 +195,8 @@ test('#401: a request without a file limit shows the ceiling to the owner and th
   await expect(d).toBeVisible();
   const files = d.getByLabel(/Höchstens so viele Dateien|Maximum number of files/);
   await expect(files).toHaveValue('');
-  await expect(files).toHaveAttribute('placeholder', /^(Bis zu 1\.000|Up to 1,000)$/);
-  await expect(d).toContainText(/(höchstens 1\.000 Dateien an, höchstens 100 von jeder Person|at most 1,000 files, at most 100 from each sender)/);
+  // The ceiling is a hint under the field since files#425, no longer a placeholder (that is the #425 test below).
+  await expect(d).toContainText(/(1\.000 Dateien(?: an)?, höchstens 100 von jeder Person|1,000 files, at most 100 from each sender)/);
   await page.keyboard.press('Escape');
   await expect(d).toHaveCount(0);
   const dir = `request-ceiling-${tag(info)}`;
@@ -388,4 +388,31 @@ test('#427: a request\'s badge counts one new file as "1 neu" / "1 new" in every
   } finally {
     await putLocale(null);
   }
+});
+
+// files#425: the file limit is a hint under its own field (DESIGN.md "Fields": never in the placeholder), referenced by
+// aria-describedby; the size field's hint speaks only about the size.
+test('#425: the file limit is a hint under the files field, not a placeholder', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('navigation', { name: /Pfad|Path/ })).toBeVisible();
+  await openRequests(page);
+  await page.getByRole('button', { name: /Neue Dateianfrage|New file request/ }).click();
+  const d = page.getByRole('dialog', { name: /Neue Dateianfrage|New file request/ });
+  await expect(d).toBeVisible();
+  const files = d.getByLabel(/Höchstens so viele Dateien|Maximum number of files/);
+  expect(await files.getAttribute('placeholder') ?? '').toBe('');
+  const filesHintId = await files.getAttribute('aria-describedby');
+  expect(filesHintId).toBeTruthy();
+  const filesHint = d.locator(`[id="${filesHintId}"]`);
+  await expect(filesHint).toBeVisible();
+  await expect(filesHint).toContainText(/1\.000|1,000/);
+  // Directly after the input, in the files field.
+  expect(await files.evaluate((el) => el.nextElementSibling?.id ?? '')).toBe(filesHintId);
+  const size = d.getByLabel(/Höchstens so viel Speicher in MB|Maximum total size in MB/);
+  const sizeHintId = await size.getAttribute('aria-describedby');
+  expect(sizeHintId).toBeTruthy();
+  expect(sizeHintId).not.toBe(filesHintId);
+  await expect(d.locator(`[id="${sizeHintId}"]`)).not.toContainText(/1\.000|1,000/);
+  await page.keyboard.press('Escape');
+  await expect(d).toHaveCount(0);
 });
