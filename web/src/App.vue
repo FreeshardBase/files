@@ -220,18 +220,6 @@ onMounted(async () => {
           />
           <KeyHint shortcut="help" />
         </button>
-        <button
-          type="button"
-          class="icon-button"
-          :aria-label="$t('app.signOut')"
-          :title="$t('app.signOut')"
-          @click="session.signOut()"
-        >
-          <span
-            class="icon icon-sign-out"
-            aria-hidden="true"
-          />
-        </button>
       </template>
     </header>
     <p
