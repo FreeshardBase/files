@@ -890,12 +890,27 @@ a:where(:hover) { text-decoration: underline; }
 .picker-more { margin-top: var(--space-2); }
 .picker-new-folder { margin-top: var(--space-3); }
 .picker-new-folder-actions { display: flex; justify-content: flex-end; gap: var(--space-2); }
+/* "New share" in My shares (factory #498, files#436 part 1b): one radio row per item, the chosen one in the selection
+   tint (never amber); a folder's "Open folder" chevron at the row's right edge. */
+.share-pick-row { display: flex; align-items: center; gap: var(--space-2); }
+.share-pick-row[data-selected='true'] { background: color-mix(in srgb, var(--data) 9%, transparent); }
+.share-pick-option {
+  display: flex; flex: 1 1 auto; align-items: center; gap: var(--space-2); min-width: 0; min-height: 40px;
+  padding: var(--space-2) var(--space-1); color: var(--ink); cursor: pointer;
+}
+.share-pick-option input { flex: none; margin: 0; }
+.share-pick-option .icon { flex: none; }
+.share-pick-name { min-width: 0; overflow-wrap: anywhere; }
+.share-pick-open { flex: none; }
+.mine-actions { margin: 0 0 var(--space-3); }
 @media (max-width: 600px) {
   .move-to-crumbs .crumb { min-height: 44px; }
   .move-to-action { min-height: 44px; }
 }
 @media (max-width: 600px) {
   .picker-folder { min-height: 44px; }
+  .share-pick-option, .share-pick-crumbs .crumb, .share-pick-action, .mine-new { min-height: 44px; }
+  .share-pick-open { width: 44px; height: 44px; }
   .migrate-actions .button { flex: 1 1 auto; justify-content: center; min-height: 44px; }
 }
 /* Transfer panel (#152): the same sheet; a job that ended with errors lists its failed items under its row. */

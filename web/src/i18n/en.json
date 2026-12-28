@@ -705,6 +705,14 @@
   },
   "myShares": {
     "title": "My shares",
+    "new": "New share",
+    "pick": {
+      "title": "What do you want to share?",
+      "path": "Folder",
+      "open": "Open folder “{name}”",
+      "next": "Next",
+      "empty": "This folder is empty."
+    },
     "empty": "You have not shared anything yet. Public links and shares with members you create show up here.",
     "hint": "Shares with members and public links are made on the file or folder: open its menu ⋮ (or right-click it, or long-press it on a phone) and choose “{action}”.",
     "noLinks": "No public links.",

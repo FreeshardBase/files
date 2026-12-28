@@ -705,6 +705,14 @@
   },
   "myShares": {
     "title": "Meine Freigaben",
+    "new": "Neue Freigabe",
+    "pick": {
+      "title": "Was möchten Sie freigeben?",
+      "path": "Ordner",
+      "open": "Ordner „{name}“ öffnen",
+      "next": "Weiter",
+      "empty": "Dieser Ordner ist leer."
+    },
     "empty": "Sie haben noch nichts freigegeben. Öffentliche Links und Freigaben für Mitglieder, die Sie erstellen, erscheinen hier.",
     "hint": "Freigaben und öffentliche Links legen Sie an der Datei oder dem Ordner an: Öffnen Sie dort das Menü ⋮ (oder Rechtsklick, am Telefon lange drücken) und wählen Sie „{action}“.",
     "noLinks": "Keine öffentlichen Links.",
