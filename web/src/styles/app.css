@@ -821,6 +821,8 @@ a:where(:hover) { text-decoration: underline; }
 .action-lost p { margin: 0; }
 /* The admin's warning that the shard's disk is almost full (#320): the same line, the sentence in danger, the link on. */
 .disk-warning { color: var(--danger); flex-wrap: wrap; }
+/* File request dialog (factory #467): anyone with the link can upload, said where the link is made. */
+.request-warning { color: var(--danger); margin: 0 0 var(--space-3); }
 /* Share target (#158): the migration wizard's column; the shared files as a hairline list with sizes in the mono face. */
 .share-target-files { list-style: none; margin: 0 0 var(--space-4); padding: 0; border-top: var(--border-w) solid var(--border); }
 .share-target-files li {

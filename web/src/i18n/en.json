@@ -743,6 +743,7 @@
   "requests": {
     "title": "File requests",
     "intro": "A file request lets anyone with its address send you files into one folder, without seeing what is in it.",
+    "uploadWarning": "Warning: anyone with the link can upload any files to your shard without signing in. Only give it to people you trust.",
     "none": "No file request yet.",
     "new": "New file request",
     "editing": "Edit “{name}”",

@@ -301,6 +301,13 @@ const fileTarget = (r: FileRequest, f: ReceivedFile) =>
             {{ t('requests.target', { where: folderLabel(source, dir) }) }}
           </p>
         </template>
+        <p
+          :id="`${formId}-warning`"
+          class="request-warning"
+          data-testid="request-upload-warning"
+        >
+          {{ t('requests.uploadWarning') }}
+        </p>
         <div class="app-dialog-field">
           <label
             class="fs-label"
@@ -443,6 +450,7 @@ const fileTarget = (r: FileRequest, f: ReceivedFile) =>
             type="submit"
             class="button primary"
             :aria-disabled="busy"
+            :aria-describedby="`${formId}-warning`"
           >
             {{ editing === 'new' ? t('requests.create') : t('requests.save') }}
           </button>

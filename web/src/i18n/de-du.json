@@ -743,6 +743,7 @@
   "requests": {
     "title": "Dateianfragen",
     "intro": "Mit einer Dateianfrage kann dir jede Person, die die Adresse hat, Dateien in einen Ordner schicken, ohne zu sehen, was darin liegt.",
+    "uploadWarning": "Achtung: Jede Person, die den Link hat, kann ohne Anmeldung beliebige Dateien auf deinen Shard hochladen. Gib ihn nur an Personen weiter, denen du vertraust.",
     "none": "Noch keine Dateianfrage.",
     "new": "Neue Dateianfrage",
     "editing": "„{name}“ bearbeiten",

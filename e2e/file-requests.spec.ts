@@ -484,3 +484,41 @@ test('#390: a received file\'s date sits under its name, never under the icon, a
     await cleanUp(page, dir);
   }
 });
+
+// factory #467 (files#437): /r/ is public on the shard, so the dialog that makes a request link says, before the link
+// exists, that anyone who has it can upload any files without signing in; in de-du, de-sie and en, and the create
+// button points to it for screen readers.
+test('#467: the new file request dialog warns that anyone with the link can upload any files, in every locale', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('navigation', { name: /Pfad|Path/ })).toBeVisible();
+  const { csrfToken } = await (await page.request.get('/api/v1/me')).json();
+  const headers = { 'x-csrf-token': csrfToken, origin: new URL(page.url()).origin };
+  const putLocale = async (locale: 'de-du' | 'de-sie' | 'en' | null) => {
+    const r = await page.request.put('/api/v1/settings', { data: { locale, theme: 'system' }, headers });
+    expect(r.status(), await r.text()).toBe(200);
+  };
+  const want = {
+    'de-du': /^Achtung: Jede Person, die den Link hat, kann ohne Anmeldung beliebige Dateien auf deinen Shard hochladen\..*\bdu\b/,
+    'de-sie': /^Achtung: Jede Person, die den Link hat, kann ohne Anmeldung beliebige Dateien auf Ihren Shard hochladen\..*\bSie\b/,
+    en: /^Warning: anyone with the link can upload any files to your shard without signing in\./,
+  } as const;
+  try {
+    for (const locale of ['de-du', 'de-sie', 'en'] as const) {
+      await putLocale(locale);
+      await page.goto('/requests');
+      await page.getByRole('button', { name: /Neue Dateianfrage|New file request/ }).click();
+      const d = page.getByRole('dialog', { name: /Neue Dateianfrage|New file request/ });
+      await expect(d).toBeVisible();
+      const warning = d.getByTestId('request-upload-warning');
+      await expect(warning, locale).toBeVisible();
+      expect((await warning.innerText()).trim(), locale).toMatch(want[locale]);
+      const id = await warning.getAttribute('id');
+      expect(id).toBeTruthy();
+      await expect(d.getByRole('button', { name: /^(Anfrage erstellen|Create request)$/ })).toHaveAttribute('aria-describedby', id!);
+      await page.keyboard.press('Escape');
+      await expect(d).toHaveCount(0);
+    }
+  } finally {
+    await putLocale(null);
+  }
+});
