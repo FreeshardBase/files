@@ -1,7 +1,8 @@
 name: CI
 
-# Builds and tests only. Nothing is published: no registry push, no release uploads (maintainer decision
-# 2026-10-15, git holds code only). The image is built to prove the Dockerfile works, then discarded.
+# Builds and tests only. Nothing is published here: no registry push, no release uploads (maintainer decision
+# 2026-10-15). The image is built to prove the Dockerfile works, then discarded. Releases of the FreeShard app come only
+# from a tag files-vX.Y.Z through files-release.yml (DECISIONS.md 2026-12-28).
 on:
   pull_request:
     branches: [ main ]
@@ -36,6 +37,8 @@ jobs:
       - name: Thumbnail generators used by the server tests
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg poppler-utils
       - run: pnpm test
+      - name: Release mechanics (freeshard-app/)
+        run: node --test 'freeshard-app/test/*.test.mjs'
 
   e2e:
     runs-on: ubuntu-latest

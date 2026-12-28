@@ -1,0 +1,84 @@
+# Files release (moved from Shardwright/factory-sandbox #424, factory #531; decision in DECISIONS.md 2026-12-28).
+# A tag files-vX.Y.Z on a commit of main builds the image from that commit as it is (no patch step), pushes
+# <REGISTRY>:X.Y.Z and attaches the app package (image pinned by digest) with its SHA256 to the GitHub release.
+# Rules: rights only on the job, every action pinned by commit SHA, no secret but GITHUB_TOKEN, the tag commit must be
+# an ancestor of origin/main (only merged code is published), the release is created for the existing tag only.
+name: files-release
+
+'on':
+  push:
+    tags:
+      - 'files-v[0-9]+.[0-9]+.[0-9]+'
+
+permissions: {}
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: write
+      packages: write
+    env:
+      REGISTRY: ghcr.io/freeshardbase/files
+      BUILD: freeshard-app/release/build.sh
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Version from tag
+        id: version
+        run: echo "version=$("$BUILD" version "$GITHUB_REF_NAME")" >> "$GITHUB_OUTPUT"
+
+      - name: Only from main
+        # No git fetch: persist-credentials: false leaves no token in the git config. actions/checkout with
+        # fetch-depth: 0 has fetched refs/remotes/origin/* already.
+        run: |
+          git rev-parse -q --verify refs/remotes/origin/main >/dev/null \
+            || { echo "::error::origin/main missing in the checkout (fetch-depth: 0?)"; exit 1; }
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main \
+            || { echo "::error::Tag $GITHUB_REF_NAME points to $GITHUB_SHA, which is not an ancestor of origin/main"; exit 1; }
+
+      - name: Build context (tag commit)
+        run: '"$BUILD" context "$RUNNER_TEMP/ctx"'
+
+      - name: Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Login ghcr.io
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push image
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ runner.temp }}/ctx
+          push: true
+          tags: ${{ env.REGISTRY }}:${{ steps.version.outputs.version }}
+          provenance: mode=max
+          sbom: true
+
+      - name: App package
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: '"$BUILD" package "$RUNNER_TEMP/ctx" "$VERSION" "$REGISTRY@$DIGEST" "$RUNNER_TEMP/files-app-$VERSION.zip"'
+
+      - name: GitHub release with package
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.version.outputs.version }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          zip="$RUNNER_TEMP/files-app-$VERSION.zip"
+          sum=$(cut -d' ' -f1 "$zip.sha256")
+          printf 'Files %s\n\nImage: %s@%s\n\nfiles-app-%s.zip SHA256: %s\n' "$VERSION" "$REGISTRY" "$DIGEST" "$VERSION" "$sum" > "$RUNNER_TEMP/notes.md"
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Files $VERSION" --notes-file "$RUNNER_TEMP/notes.md" \
+            "$zip" "$zip.sha256"

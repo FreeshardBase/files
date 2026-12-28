@@ -1503,3 +1503,15 @@ Decision: every entry of both sections is a card like the share dialog's public 
 Why: Max's request overrides the 2026-12-18 note that "My shares" keeps its rows. The rule names its own class, never `.fs-entry-list` or `.fs-link-rows`, which the version history, the details drawer, the share dialog's member rows and the file requests also use; those keep their hairline rows.
 
 Not chosen: adding `.link-cards` to the page's lists (a "link" class on member shares), a second card rule for the page (two rules to keep alike).
+
+## 2026-12-28: The FreeShard app is released from this repository (factory #531)
+
+Question: The FreeShard app package of Files was built in Shardwright/factory-sandbox from a pinned commit of this repository plus a set of patches that lived only there; code and shipped state were in two places.
+
+Decision (maintainers, factory #531, 2026-12-27): the patches are ordinary commits here, each with its tests, and a tag `files-vX.Y.Z` on a commit of `main` builds and publishes the release from that commit as it is: `.github/workflows/files-release.yml` pushes `ghcr.io/freeshardbase/files:X.Y.Z` and attaches `files-app-X.Y.Z.zip` (image pinned by digest) and its SHA256 to the GitHub release. `freeshard-app/` holds the package files, `release/build.sh` and the changelog; its tests run in CI.
+
+- This narrows the 2026-10-15 rule "nothing is published": `ci.yml` still publishes nothing; only the tag workflow does.
+- The workflow refuses a tag whose commit is not an ancestor of `origin/main`, has rights only on its job and uses no secret but `GITHUB_TOKEN`.
+- Pull requests are merged with a merge commit or rebased, not squashed, so each fix stays its own commit.
+
+Not chosen: keeping the patch set and applying it in the workflow (code and release drift apart in one repository), one pull request per patch (31 reviews before the move).
