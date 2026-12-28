@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import sharp from 'sharp';
 import { PassThrough } from 'node:stream';
 import { homeRoot } from '../src/paths.ts';
 import type { Db } from '../src/db.ts';
@@ -271,5 +272,62 @@ describe('expiry', () => {
       expect((await expireTrash(t2.app.deps, t2.app.log)).purged).toEqual([id]);
       expect(existsSync(bytesOf(id, home))).toBe(false);
     } finally { await t2.close(); }
+  });
+});
+
+// files#438: a file in the trash shows its thumbnail through its own route; the cache key is under the reserved area and
+// goes with the item, whichever way it leaves the trash.
+describe('trash thumbnails (files#438)', () => {
+  const image = () => sharp({ create: { width: 320, height: 240, channels: 3, background: { r: 200, g: 40, b: 40 } } }).png().toBuffer();
+  const thumb = (id: string, s: Session = a, size = 128) =>
+    t.app.inject({ url: `/api/v1/trash/thumbnail?id=${id}&size=${size}`, headers: { cookie: s.cookie } });
+  const cached = (id: string) => t.db.prepare('SELECT count(*) FROM thumbnails WHERE user_id = ? AND path = ?')
+    .pluck().get(userId, `/.files/trash/${id}`) as number;
+  async function trashedImage(stem: string): Promise<string> {
+    const id = await trashed(`${fresh(stem)}/bild.png`, await image());
+    const r = await thumb(id);
+    expect(r.statusCode, r.body).toBe(200);
+    expect(cached(id)).toBe(1);
+    return id;
+  }
+
+  it('answers a WebP of a trashed image like the sources route; the list gives the file its type', async () => {
+    const id = await trashedImage('thumb');
+    const r = await thumb(id, a, 256);
+    expect(r.statusCode).toBe(200);
+    expect(r.headers['content-type']).toBe('image/webp');
+    expect(r.headers['content-security-policy']).toMatch(/sandbox/);
+    expect(r.headers['cache-control']).toBe('private, max-age=86400');
+    const meta = await sharp(r.rawPayload).metadata();
+    expect(meta.format).toBe('webp');
+    expect(Math.max(meta.width!, meta.height!)).toBe(256);
+    const item = (await listTrash()).items.find((i: { id: string }) => i.id === id);
+    expect(item).toMatchObject({ type: 'file', mime: 'image/png' });
+  });
+  it('refuses another member\'s item, an unknown or malformed id, a bad size and a folder', async () => {
+    const id = await trashedImage('thumb-refuse');
+    expect((await thumb(id, m)).statusCode).toBe(404);
+    expect((await thumb('0'.repeat(32))).statusCode).toBe(404);
+    expect((await thumb('../../x')).statusCode).toBe(400);
+    expect((await thumb(id, a, 100)).statusCode).toBe(400);
+    const d = fresh('thumb-dir');
+    put(`${d}/F/x.png`, await image());
+    expect((await del(`${d}/F`)).statusCode).toBe(204);
+    const folder = idOf(`${d}/F`);
+    const r = await thumb(folder);
+    expect(r.statusCode).toBe(404);
+    expect(r.json()).toEqual({ code: 'NO_THUMBNAIL' });
+    expect((await listTrash()).items.find((i: { id: string }) => i.id === folder)).not.toHaveProperty('mime');
+  });
+  it.each(WAYS)('$way drops the cached thumbnail of the item', async ({ run }) => {
+    const id = await trashedImage('thumb-purge');
+    await run([id]);
+    expect(trashRow(id)).toBeUndefined();
+    expect(cached(id)).toBe(0);
+  });
+  it('a restore drops the cached thumbnail of the trash item', async () => {
+    const id = await trashedImage('thumb-restore');
+    expect((await restore(id)).statusCode).toBe(200);
+    expect(cached(id)).toBe(0);
   });
 });

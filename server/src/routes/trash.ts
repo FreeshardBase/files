@@ -1,7 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { PurgeRequest, RestoreRequest, type TrashList } from '@files/shared';
+import { PurgeRequest, RestoreRequest, THUMB_SIZES, TrashId, type ThumbSize, type TrashList } from '@files/shared';
 import { AppError } from '../errors.ts';
+import { CONTENT_CSP } from '../http/content.ts';
 import { homeBackend } from '../storage/resolveSource.ts';
 
 // The local trash of the caller's home. Cloud sources use the provider's own trash, so there is no source segment.
@@ -11,6 +12,19 @@ export async function registerTrashRoutes(app: FastifyInstance): Promise<void> {
   app.get('/api/v1/trash', async (req): Promise<TrashList> => {
     const items = homeBackend(req).trashItems(retentionDays);
     return { items, totalSize: items.reduce((s, i) => s + i.size, 0), retentionDays };
+  });
+
+  // The thumbnail of a file in the trash (files#438), answered like the sources' thumbnail route. The SPA adds the
+  // deletion time as `v`: an id never changes its bytes, so the browser may keep it for a day.
+  const TrashThumbQ = z.object({ id: TrashId,
+    size: z.coerce.number().refine((n): n is ThumbSize => (THUMB_SIZES as readonly number[]).includes(n)) });
+  app.get('/api/v1/trash/thumbnail', async (req, reply) => {
+    const q = TrashThumbQ.parse(req.query);
+    const stream = await homeBackend(req).trashThumbnail(q.id, q.size);
+    if (!stream) throw new AppError('NO_THUMBNAIL');
+    reply.header('content-type', 'image/webp').header('cache-control', 'private, max-age=86400')
+      .header('content-security-policy', CONTENT_CSP);
+    return reply.send(stream);
   });
 
   // One item per request, so the client can ask the collision question per item like for uploads and moves.

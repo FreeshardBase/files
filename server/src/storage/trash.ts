@@ -4,9 +4,12 @@ import type { Db } from '../db.ts';
 import { homeRoot } from '../paths.ts';
 import { LocalBackend } from './local.ts';
 import type { PathTable, TrashTable } from './pathRefs.ts';
+import type { ThumbnailCache } from './thumbnails.ts';
 import { every } from '../schedule.ts';
 
-export type TrashDeps = { config: Config; db: Db; pathTables: readonly PathTable[]; trashTables: readonly TrashTable[] };
+// `thumbs`: an expired file's thumbnail goes with it (files#438).
+export type TrashDeps = { config: Config; db: Db; pathTables: readonly PathTable[]; trashTables: readonly TrashTable[];
+  thumbs: ThumbnailCache };
 export type ExpiryResult = { purged: string[]; failed: string[] };
 
 const DAY_MS = 86_400_000;
@@ -22,8 +25,8 @@ export async function expireTrash(deps: TrashDeps, log: FastifyBaseLogger, now =
   const result: ExpiryResult = { purged: [], failed: [] };
   for (const [userId, items] of Map.groupBy(rows, (r) => r.user_id)) {
     const home = new LocalBackend(homeRoot(deps.config.dataDir, userId),
-      { db: deps.db, userId, pathTables: deps.pathTables, trashTables: deps.trashTables, versions: deps.config.versions,
-        etagKey: deps.config.etagKey });
+      { db: deps.db, userId, pathTables: deps.pathTables, trashTables: deps.trashTables, thumbs: deps.thumbs,
+        versions: deps.config.versions, etagKey: deps.config.etagKey });
     // Read before this member's lock: an item restored or purged meanwhile is skipped, not an error.
     const r = await home.purge(items.map((i) => i.id), log, 'skip');
     result.purged.push(...r.purged); result.failed.push(...r.failed);

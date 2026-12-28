@@ -90,9 +90,12 @@ function onKey(e: KeyboardEvent, i: number) {
   e.preventDefault();
   void focusTile(to);
 }
-// Esc in the tile's checkbox, which lies outside the tile, clears the selection too (#420); the tile takes the focus.
+// The tile's checkbox, which lies outside the tile, keeps the focus after a click on it: Esc (#420) and the other action
+// keys, Delete above all (files#438), act there as on the tile, and the tile takes the focus. Space and Enter stay the
+// checkbox's own.
 function onCheckKey(e: KeyboardEvent, i: number) {
-  if (e.key === 'Escape' && onActionKey(e, i)) void focusTile(i);
+  if (e.key === ' ' || e.key === 'Enter') return;
+  if (onActionKey(e, i)) void focusTile(i);
 }
 // Space is taken on keydown; the button would still click on keyup.
 function onKeyUp(e: KeyboardEvent) { if (e.key === ' ') e.preventDefault(); }

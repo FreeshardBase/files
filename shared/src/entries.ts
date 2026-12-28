@@ -75,6 +75,8 @@ export const TrashItemSchema = z.object({
   deletedAt: z.iso.datetime(),
   /** When the expiry job deletes it permanently. */
   expiresAt: z.iso.datetime(),
+  /** A file's type from its name, like `Entry.mime`: the SPA shows a thumbnail for the types that have one (files#438). */
+  mime: z.string().optional(),
 });
 export type TrashItem = z.infer<typeof TrashItemSchema>;
 
