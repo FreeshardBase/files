@@ -110,6 +110,13 @@ async function removeShare(s: OutgoingShare) {
     >
       {{ error }}
     </p>
+    <p
+      v-if="loaded"
+      class="share-note"
+      data-testid="my-shares-hint"
+    >
+      {{ t('myShares.hint', { action: t('actions.share') }) }}
+    </p>
     <RowSkeleton v-if="!loaded" />
     <p
       v-else-if="links.length === 0 && shares.length === 0"

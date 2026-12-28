@@ -669,6 +669,7 @@
   "myShares": {
     "title": "Meine Freigaben",
     "empty": "Du hast noch nichts freigegeben. Öffentliche Links und Freigaben für Mitglieder, die du erstellst, erscheinen hier.",
+    "hint": "Freigaben und öffentliche Links legst du an der Datei oder dem Ordner an: Öffne dort das Menü ⋮ (oder Rechtsklick, am Telefon lange drücken) und wähle „{action}“.",
     "noLinks": "Keine öffentlichen Links.",
     "noShares": "Nichts für Mitglieder freigegeben.",
     "sharesHeading": "Für Mitglieder freigegeben",

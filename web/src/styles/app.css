@@ -377,6 +377,11 @@ a:where(:hover) { text-decoration: underline; }
 .details-facts dd { margin: 0; overflow-wrap: anywhere; }
 /* Public links (#147): the share dialog's link list and form, and the visitor's share page; see DESIGN.md */
 .fs-link-rows .share-level { flex-basis: 100%; }
+/* In the share dialog each link is a card of its own (files#436); "My shares" keeps its hairline rows. */
+.link-cards { display: grid; gap: var(--space-2); }
+.link-cards li, .link-cards li:last-child {
+  padding: var(--space-3); border: var(--border-w) solid var(--border); border-radius: var(--radius-tile);
+}
 .link-address { flex: 1 1 100%; box-sizing: border-box; font-family: var(--font-mono); font-size: var(--fs-mono); }
 .link-buttons { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .link-form { margin-top: var(--space-3); padding-top: var(--space-3); border-top: var(--border-w) solid var(--border); }
