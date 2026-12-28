@@ -84,13 +84,6 @@ const inputOf = (key: string) => document.getElementById(ids.field(key)) as HTML
     <p class="trash-note">
       {{ $t('phone.intro') }}
     </p>
-    <p
-      class="status"
-      role="status"
-      aria-live="polite"
-    >
-      {{ status }}
-    </p>
 
     <section
       class="settings-section"
@@ -272,5 +265,13 @@ const inputOf = (key: string) => document.getElementById(ids.field(key)) as HTML
         </button>
       </template>
     </AppDialog>
+    <!-- Under the content, as in Favourites (#408): an empty status line above it would push the content down (#423). -->
+    <p
+      class="status"
+      role="status"
+      aria-live="polite"
+    >
+      {{ status }}
+    </p>
   </section>
 </template>
