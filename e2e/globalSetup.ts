@@ -3,6 +3,7 @@ import { createWriteStream, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startFakeIdp, type FakeIdp } from '../server/test/support/fakeIdp.ts';
+import { healthTimeoutMs, waitHealthy } from './health.ts';
 
 async function stop(child: ChildProcess | undefined) {
   if (!child || child.exitCode !== null || child.signalCode !== null) return;
@@ -14,11 +15,12 @@ async function stop(child: ChildProcess | undefined) {
 }
 
 /**
- * Starts one server process and waits until /healthz answers; rejects if it exits first. With `logFile`, its stdout (the
- * log) goes there as well as to the runner's stdout.
+ * Starts one server process and waits until /healthz answers (time budget: health.ts); rejects if it exits first.
+ * With `logFile`, its stdout (the log) goes there as well as to the runner's stdout.
  */
 async function startServer(args: string[], env: NodeJS.ProcessEnv, origin: string, started: (c: ChildProcess) => void,
   cwd = process.cwd(), logFile?: string) {
+  const timeoutMs = healthTimeoutMs(); // a bad E2E_HEALTH_TIMEOUT_MS stops the run before anything starts
   const child = spawn(process.execPath, args, { stdio: ['inherit', logFile ? 'pipe' : 'inherit', 'inherit'], env, cwd });
   if (logFile) {
     child.stdout!.pipe(process.stdout);
@@ -29,13 +31,8 @@ async function startServer(args: string[], env: NodeJS.ProcessEnv, origin: strin
     child.once('exit', (code, sig) => reject(new Error(`server ${args.at(-1)} exited before healthy (code ${code}, signal ${sig})`)));
   });
   died.catch(() => undefined); // handled via race below
-  const healthy = (async () => {
-    for (let i = 0; i < 100; i++) {
-      if (await fetch(`${origin}/healthz`).then((r) => r.ok, () => false)) return;
-      await new Promise((r) => setTimeout(r, 100));
-    }
-    throw new Error(`server ${args.at(-1)} did not become healthy in 10s`);
-  })();
+  const exited = () => child.exitCode !== null || child.signalCode !== null;
+  const healthy = waitHealthy(origin, String(args.at(-1)), timeoutMs, exited);
   await Promise.race([healthy, died]);
 }
 
