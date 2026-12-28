@@ -307,6 +307,13 @@ async function settle(at: { source: string; dir: string }) {
   }
 }
 
+// The clear button disappears with the selection it clears, so the focus goes back to the list's active row (#421).
+async function clearSelection() {
+  selected.value = [];
+  await nextTick();
+  (view.value === 'gallery' ? gallery.value : list.value)?.focus();
+}
+
 // Uploads run in the uploads store (resumable, one panel); failures are summarised there, so this only reports the
 // batch in a toast and relists once it has an outcome. `at` is this folder, or where a resumed upload was going (#233).
 function upload(files: PickedFile[], into?: { source: string; dir: string }) {
@@ -852,7 +859,7 @@ defineExpose({
           class="icon-button clear-selection"
           :aria-label="$t('actions.clearSelection')"
           :title="$t('actions.clearSelection')"
-          @click="selected = []"
+          @click="clearSelection"
         >
           <span
             class="icon icon-close"

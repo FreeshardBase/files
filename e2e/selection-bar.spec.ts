@@ -330,3 +330,35 @@ test('#404 with a selection the German crumbs are cut with ellipses and never ov
     expect(del.status(), await del.text()).toBe(204);
   }
 });
+
+// #421: the bar's "Clear selection" button goes away with the selection; the focus returns to the list, not to <body>.
+test('#421 after "Clear selection" the keyboard focus is back on a row of the list', async ({ page }, info) => {
+  await page.goto('/');
+  await expect(page.getByRole('navigation', { name: /Pfad|Path/ })).toBeVisible();
+  const { csrfToken } = await (await page.request.get('/api/v1/me')).json();
+  const headers = { 'x-csrf-token': csrfToken, origin: new URL(page.url()).origin };
+  const dir = `selclear421-${tag(info)}`;
+  expect((await page.request.post('/api/v1/sources/home/mkdir', { headers, data: { path: `/${dir}` } })).status()).toBe(201);
+  try {
+    for (const name of ['a.txt', 'b.txt', 'c.txt']) {
+      const r = await page.request.put(`/api/v1/sources/home/content?path=${encodeURIComponent(`/${dir}/${name}`)}&onCollision=fail`,
+        { headers: { ...headers, 'content-type': 'application/octet-stream' }, data: Buffer.from(name) });
+      expect(r.status()).toBe(201);
+    }
+    await page.goto(`/home/${encodeURIComponent(dir)}`);
+    await expect(page.locator('tbody tr')).toHaveCount(3);
+    await row(page, 'a.txt').getByRole('checkbox').check();
+    await row(page, 'b.txt').getByRole('checkbox').check();
+    await expect(bar(page).locator('.selection-count')).toHaveText(/^2 (ausgewählt|selected)$/);
+
+    await page.getByRole('button', { name: /^(Auswahl aufheben|Clear selection)$/ }).focus();
+    await page.keyboard.press('Enter');
+    await expect(bar(page)).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => document.activeElement?.closest('tbody tr') !== null)).toBe(true);
+    // The focus sits on a row itself (the list's tab stop), so arrow keys go on from there.
+    expect(await page.evaluate(() => document.activeElement?.tagName)).toBe('TR');
+  } finally {
+    const del = await page.request.post('/api/v1/sources/home/delete', { data: { paths: [`/${dir}`] }, headers });
+    expect(del.status(), await del.text()).toBe(204);
+  }
+});
