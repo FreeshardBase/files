@@ -297,7 +297,8 @@ test('the share dialog aligns every action row right: Share beside the access ch
 });
 
 test('a plain link is teal without an underline until hovered (#238 B7)', async ({ page }) => {
-  await page.route(/\/api\/v1\/connections(\?|$)/, (r) => r.fulfill({ json: { items: [] } }));
+  // files#434: /migrate shows only where a provider is offered.
+  await page.route(/\/api\/v1\/connections(\?|$)/, (r) => r.fulfill({ json: { items: [], providers: [{ id: 'fake', name: 'Fake Cloud' }] } }));
   for (const scheme of SCHEMES) {
     await page.emulateMedia({ colorScheme: scheme });
     await page.goto('/migrate');

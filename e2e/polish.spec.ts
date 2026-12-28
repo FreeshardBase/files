@@ -298,7 +298,7 @@ test('each view has its own empty-state text (#127)', async ({ page }, info) => 
   await mkdir(page, dir);
   const texts = new Map<string, string>();
   const expectations: [string, string, RegExp][] = [
-    ['folder', `/home${dir}`, /^This folder is empty\.$/],
+    ['folder', `/home${dir}`, /^This folder is empty\. Upload files with/],
     ['recent', '/recent', /^Nothing here yet\. Files you upload/],
     ['favourites', '/favourites', /^No favourites yet\./],
     ['trash', '/trash', /^The trash is empty\.$/],

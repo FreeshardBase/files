@@ -338,50 +338,53 @@ onMounted(async () => {
                 />
                 {{ $t('nav.home') }}
               </RouterLink>
-              <RouterLink
-                v-for="c in connections.items"
-                :key="c.id"
-                :to="c.status === 'library' ? '/connections' : folderRoute(c.source, '/')"
-                active-class="active"
-                class="nav-connection"
-                :class="{ active: inSource(c.source), 'drop-target': dropOver === c.source }"
-                :data-status="c.status"
-                @dragenter="placeOver($event, connectionPlace(c))"
-                @dragover="placeOver($event, connectionPlace(c))"
-                @dragleave="placeLeave($event, connectionPlace(c))"
-                @drop="placeDrop($event, connectionPlace(c))"
-              >
-                <span
-                  class="icon icon-cloud"
-                  aria-hidden="true"
-                />
-                <span class="nav-connection-text">
-                  <span class="nav-connection-provider">{{ c.providerName }}</span>
+              <!-- files#434: the cloud accounts only where a provider is offered or a connection exists. -->
+              <template v-if="connections.cloudsOffered">
+                <RouterLink
+                  v-for="c in connections.items"
+                  :key="c.id"
+                  :to="c.status === 'library' ? '/connections' : folderRoute(c.source, '/')"
+                  active-class="active"
+                  class="nav-connection"
+                  :class="{ active: inSource(c.source), 'drop-target': dropOver === c.source }"
+                  :data-status="c.status"
+                  @dragenter="placeOver($event, connectionPlace(c))"
+                  @dragover="placeOver($event, connectionPlace(c))"
+                  @dragleave="placeLeave($event, connectionPlace(c))"
+                  @drop="placeDrop($event, connectionPlace(c))"
+                >
                   <span
-                    class="nav-connection-account"
-                    :title="c.account"
-                  > {{ c.account }}</span>
+                    class="icon icon-cloud"
+                    aria-hidden="true"
+                  />
+                  <span class="nav-connection-text">
+                    <span class="nav-connection-provider">{{ c.providerName }}</span>
+                    <span
+                      class="nav-connection-account"
+                      :title="c.account"
+                    > {{ c.account }}</span>
+                    <span
+                      v-if="c.library"
+                      class="nav-connection-library"
+                      :title="c.library"
+                    > {{ c.library }}</span>
+                    <span
+                      v-if="c.status !== 'ok'"
+                      class="nav-connection-status"
+                    >{{ $t(`connections.status.${c.status}`) }}</span>
+                  </span>
+                </RouterLink>
+                <RouterLink
+                  to="/connections"
+                  active-class="active"
+                >
                   <span
-                    v-if="c.library"
-                    class="nav-connection-library"
-                    :title="c.library"
-                  > {{ c.library }}</span>
-                  <span
-                    v-if="c.status !== 'ok'"
-                    class="nav-connection-status"
-                  >{{ $t(`connections.status.${c.status}`) }}</span>
-                </span>
-              </RouterLink>
-              <RouterLink
-                to="/connections"
-                active-class="active"
-              >
-                <span
-                  class="icon icon-cloud-add"
-                  aria-hidden="true"
-                />
-                {{ $t('nav.connections') }}
-              </RouterLink>
+                    class="icon icon-cloud-add"
+                    aria-hidden="true"
+                  />
+                  {{ $t('nav.connections') }}
+                </RouterLink>
+              </template>
             </div>
             <div
               class="nav-group"
@@ -537,6 +540,7 @@ onMounted(async () => {
                 {{ $t('nav.settings') }}
               </RouterLink>
               <RouterLink
+                v-if="connections.cloudsOffered"
                 to="/migrate"
                 active-class="active"
               >
@@ -545,6 +549,18 @@ onMounted(async () => {
                   aria-hidden="true"
                 />
                 {{ $t('nav.migrate') }}
+              </RouterLink>
+              <!-- Without clouds the wizard is hidden; its archive import needs no cloud and keeps its way in (files#434). -->
+              <RouterLink
+                v-else-if="connections.loaded"
+                to="/import"
+                active-class="active"
+              >
+                <span
+                  class="icon icon-migrate"
+                  aria-hidden="true"
+                />
+                {{ $t('archiveImport.nav') }}
               </RouterLink>
             </div>
           </template>

@@ -421,7 +421,8 @@
   },
   "folder": {
     "empty": "Dieser Ordner ist leer.",
-    "emptyHome": "Noch nichts hier. Laden Sie Ihre ersten Dateien hoch.",
+    "emptyHome": "Noch nichts hier. Laden Sie Ihre ersten Dateien über „Hochladen“ in der Werkzeugleiste hoch oder ziehen Sie sie hierher.",
+    "emptyUpload": "Dieser Ordner ist leer. Laden Sie Dateien über „Hochladen“ in der Werkzeugleiste hoch oder ziehen Sie sie hierher.",
     "notFound": "Ordner nicht gefunden",
     "notFoundText": "Diesen Ordner gibt es nicht oder nicht mehr.",
     "failed": "Ordner lässt sich nicht öffnen",
@@ -1105,6 +1106,7 @@
   },
   "archiveImport": {
     "link": "Export-Archiv importieren",
+    "nav": "Archiv importieren",
     "title": "Export-Archiv importieren",
     "intro": "Holen Sie die Dateien eines iCloud-Drive-Exports (privacy.apple.com) oder eines Google Takeout von Drive auf den Shard, oder ein beliebiges anderes ZIP. Alle Teile eines Exports landen zusammen in einem Ordnerbaum.",
     "photos": "Fotos werden hier nicht importiert: Die Foto-Teile eines Exports (iCloud-Fotos, Google Fotos) werden übersprungen. Importieren Sie sie in Immich.",

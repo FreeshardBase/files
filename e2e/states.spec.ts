@@ -98,7 +98,7 @@ test.afterEach(async ({ page }) => {
   expect(purge.status(), await purge.text()).toBe(204);
 });
 
-test('E1: an empty folder and an empty home show the empty state: a 48 px line glyph, one sentence, "Hochladen"', async ({ page }, info) => {
+test('E1: an empty folder and an empty home show the empty state: a 48 px line glyph, one sentence that points to "Hochladen"', async ({ page }, info) => {
   for (const scheme of SCHEMES) {
     await page.emulateMedia({ colorScheme: scheme });
     const dir = `${ROOT}/empty-${scheme}-${tag(info)}`;
@@ -106,7 +106,7 @@ test('E1: an empty folder and an empty home show the empty state: a 48 px line g
     await page.goto(`/home${dir}`);
     const empty = content(page).locator('.empty-state');
     await expect(empty).toBeVisible();
-    await expect(empty.locator('p')).toHaveText('Dieser Ordner ist leer.');
+    await expect(empty.locator('p')).toHaveText('Dieser Ordner ist leer. Lade Dateien über „Hochladen“ in der Werkzeugleiste hoch oder zieh sie hierher.');
     const glyph = empty.locator('.icon');
     expect(await style(glyph, 'width')).toBe('48px');
     expect(await style(glyph, 'height')).toBe('48px');
@@ -114,11 +114,9 @@ test('E1: an empty folder and an empty home show the empty state: a 48 px line g
     // Centred in the column.
     const box = (await empty.boundingBox())!; const col = (await content(page).boundingBox())!;
     expect(Math.abs((box.x + box.width / 2) - (col.x + col.width / 2))).toBeLessThanOrEqual(2);
-    // "Hochladen" is the forward action and opens the file picker; the file lands in this folder.
-    const upload = empty.getByRole('button', { name: 'Hochladen' });
-    expect(await style(upload, 'border-top-color')).toBe(await resolved(page, 'var(--accent)'));
-    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), upload.click()]);
-    await chooser.setFiles({ name: 'first.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') });
+    // files#434: no button of its own; the toolbar's "Hochladen" is the one upload, and the file lands in this folder.
+    await expect(empty.getByRole('button')).toHaveCount(0);
+    await page.getByTestId('upload-input').setInputFiles({ name: 'first.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') });
     await expect(row(page, 'first.txt')).toBeVisible();
     await expect(page.locator('.empty-state')).toHaveCount(0);
 
@@ -127,8 +125,8 @@ test('E1: an empty folder and an empty home show the empty state: a 48 px line g
       ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ entries: [], access: 'edit' }) })
       : route.fallback());
     await page.goto('/home');
-    await expect(content(page).locator('.empty-state p')).toHaveText('Noch nichts hier. Lade deine ersten Dateien hoch.');
-    await expect(content(page).locator('.empty-state').getByRole('button', { name: 'Hochladen' })).toBeVisible();
+    await expect(content(page).locator('.empty-state p')).toHaveText('Noch nichts hier. Lade deine ersten Dateien über „Hochladen“ in der Werkzeugleiste hoch oder zieh sie hierher.');
+    await expect(content(page).locator('.empty-state').getByRole('button')).toHaveCount(0);
     await page.unrouteAll({ behavior: 'ignoreErrors' });
   }
 });

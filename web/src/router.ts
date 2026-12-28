@@ -1,4 +1,4 @@
-import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router';
+import { createRouter, createWebHistory, type RouteLocationNormalized, type RouteRecordRaw } from 'vue-router';
 import FolderView from './views/FolderView.vue';
 import TrashView from './views/TrashView.vue';
 import RecentView from './views/RecentView.vue';
@@ -23,6 +23,7 @@ import NotFoundView from './views/NotFoundView.vue';
 import FileRequestsView from './views/FileRequestsView.vue';
 import FileRequestPageView from './views/FileRequestPageView.vue';
 import { SIGNED_OUT_PATH } from './api/paths.ts';
+import { useConnectionsStore } from './stores/connections.ts';
 
 /** A public link's share page, a file request's page and the signed-out page: no session is loaded and no login is asked for there. */
 export const isPublicPage = (pathname: string): boolean =>
@@ -73,3 +74,18 @@ export const routes: RouteRecordRaw[] = [
 ];
 
 export const router = createRouter({ history: createWebHistory(), routes });
+
+/** The pages of the cloud accounts (#148, #153): `/connections`, the migration wizard and a job, and a cloud's folders. */
+const isCloudPage = (to: RouteLocationNormalized): boolean =>
+  to.name === 'connections' || to.name === 'migrate' || to.name === 'migration'
+  || (to.name === 'folder' && String(to.params.source).startsWith('conn:'));
+
+// files#434: without a provider (and without a connection of the member) these pages are not shipped; their address
+// lands on the file view instead of a half-finished page. The guard waits for the list the sidebar loads (a deep link
+// to an existing connection must not bounce); a list that fails to load counts as no clouds.
+router.beforeEach(async (to) => {
+  if (!isCloudPage(to)) return true;
+  const connections = useConnectionsStore();
+  await connections.whenLoaded();
+  return connections.cloudsOffered ? true : { path: '/home', replace: true };
+});

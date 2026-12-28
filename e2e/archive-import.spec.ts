@@ -1,17 +1,19 @@
 import { expect, test } from '@playwright/test';
 import { makeZip } from '../server/test/support/makeZip.ts';
+import { openPlaces } from './places.ts';
 
 // #322: a small Google Takeout archive is uploaded on the import page into a fresh folder and imported there: the Drive
 // part lands as folders and files, the photo part is skipped and named in the report with the hint to use Immich.
 test('import a Takeout ZIP from the import page, see the report and the imported folders', async ({ page }, info) => {
-  await page.goto('/auth/login?returnTo=%2Fmigrate');
-  await expect(page.getByRole('heading', { level: 1, name: /Auf den Shard umziehen|Move to the shard/ })).toBeVisible();
+  // files#434: without a cloud provider the sidebar leads to the import itself, not to the migration wizard.
+  await page.goto('/auth/login?returnTo=%2Fhome');
+  await expect(page.getByRole('navigation', { name: /Pfad|Path/ })).toBeVisible();
   const { csrfToken } = await (await page.request.get('/api/v1/me')).json();
   const headers = { 'x-csrf-token': csrfToken, origin: new URL(page.url()).origin };
   const dir = `import-${info.project.name}-${info.repeatEachIndex}-${info.retry}`;
   expect((await page.request.post('/api/v1/sources/home/mkdir', { headers, data: { path: `/${dir}` } })).status()).toBe(201);
 
-  await page.getByRole('link', { name: /Export-Archiv importieren|Import an export archive/ }).click();
+  await (await openPlaces(page)).getByRole('link', { name: /^(Archiv importieren|Import archive)$/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: /Export-Archiv importieren|Import an export archive/ })).toBeVisible();
   await page.getByRole('button', { name: dir, exact: true }).click();
   await expect(page.getByText(/noch kein ZIP-Archiv|No ZIP archive in this folder/)).toBeVisible();

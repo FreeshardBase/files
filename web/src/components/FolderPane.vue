@@ -1172,16 +1172,8 @@ defineExpose({
             :class="atHome ? 'icon-upload' : 'icon-folder'"
             aria-hidden="true"
           />
-          <p>{{ $t(atHome ? 'folder.emptyHome' : 'folder.empty') }}</p>
-          <!-- The toolbar's file picker, so an upload from here is the same upload. -->
-          <button
-            v-if="canUpload"
-            type="button"
-            class="button primary"
-            @click="uploadButton?.input?.click()"
-          >
-            {{ $t('upload.button') }}
-          </button>
+          <!-- files#434: no upload button of its own; the sentence points to the toolbar's "Upload" and to dragging. -->
+          <p>{{ $t(atHome ? 'folder.emptyHome' : canUpload ? 'folder.emptyUpload' : 'folder.empty') }}</p>
         </div>
         <GalleryGrid
           v-else-if="view === 'gallery'"

@@ -68,6 +68,9 @@ test('#236 P1: runs of spaces in a name are shown as typed, in the list and in t
 });
 
 test('#236 P3, P11: every page has a readable title, and the app is called "Dateien"', async ({ page }, info) => {
+  // files#434: the cloud pages show only where a provider is offered; the main server has none, so it is answered here.
+  await page.route(/\/api\/v1\/connections(\?|$)/, (r) => (r.request().method() === 'GET'
+    ? r.fulfill({ json: { items: [], providers: [{ id: 'fake', name: 'Fake Cloud' }] } }) : r.fallback()));
   const dir = `p3-${tag(info)}`;
   await folderWith(page, dir, { 'note.txt': 'x' });
   await expect(page).toHaveTitle(new RegExp(`^${dir} – ${APP}$`));
@@ -125,6 +128,9 @@ test('#236 P6: a PDF thumbnail has a hairline frame', async ({ page }, info) => 
 });
 
 test('#236 P9: the migration page starts where the other pages start', async ({ page }) => {
+  // files#434: the cloud pages show only where a provider is offered; the main server has none, so it is answered here.
+  await page.route(/\/api\/v1\/connections(\?|$)/, (r) => (r.request().method() === 'GET'
+    ? r.fulfill({ json: { items: [], providers: [{ id: 'fake', name: 'Fake Cloud' }] } }) : r.fallback()));
   await page.goto('/recent');
   await expect(page.getByRole('heading', { name: /^(Zuletzt geändert|Recent)$/ })).toBeVisible();
   const x = await page.locator('section.page').first().evaluate((el) => el.getBoundingClientRect().x);

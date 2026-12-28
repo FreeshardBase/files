@@ -421,7 +421,8 @@
   },
   "folder": {
     "empty": "This folder is empty.",
-    "emptyHome": "Nothing here yet. Upload your first files.",
+    "emptyHome": "Nothing here yet. Upload your first files with “Upload” in the toolbar or drag them here.",
+    "emptyUpload": "This folder is empty. Upload files with “Upload” in the toolbar or drag them here.",
     "notFound": "Folder not found",
     "notFoundText": "This folder does not exist, or no longer does.",
     "failed": "The folder can’t be opened",
@@ -1105,6 +1106,7 @@
   },
   "archiveImport": {
     "link": "Import an export archive",
+    "nav": "Import archive",
     "title": "Import an export archive",
     "intro": "Bring the files of an iCloud Drive export (privacy.apple.com) or a Google Takeout of Drive onto the shard, or any other ZIP. The parts of a split export land in one tree.",
     "photos": "Photos are not imported here: the photo parts of an export (iCloud Photos, Google Photos) are skipped. Import them in Immich.",

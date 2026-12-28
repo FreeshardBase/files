@@ -60,6 +60,9 @@ async function gapUnderIntro(page: Page, path: string, ready: string): Promise<n
 test('#423: Trash, Members, Cloud accounts and phone setup start their content as close under the intro as File requests', async ({ page }, info) => {
   if (!info.project.use.isMobile) await page.setViewportSize({ width: 1280, height: 800 });
   const fixed = '2026-03-04T09:30:00.000Z';
+  // files#434: the cloud pages show only where a provider is offered; the main server has none, so it is answered here.
+  await page.route(/\/api\/v1\/connections(\?|$)/, (r) => (r.request().method() === 'GET'
+    ? r.fulfill({ json: { items: [], providers: [{ id: 'fake', name: 'Fake Cloud' }] } }) : r.fallback()));
   let trashItems: unknown[] = [];
   await page.route('**/api/v1/trash', (route) => route.request().method() === 'GET'
     ? route.fulfill({ status: 200, contentType: 'application/json',

@@ -110,9 +110,10 @@ test.describe('in the home', () => {
 
       // "Dateianfragen" may carry the badge of new files that other tests' file requests received (#217).
       const groups: [string, (string | RegExp)[]][] = [
-        ['Orte', ['Mein Speicher', 'Cloud-Konten']],
+        // Without a cloud provider (the main e2e server) no cloud entries, and the archive import replaces the wizard (files#434).
+        ['Orte', ['Mein Speicher']],
         ['Sammlungen', ['Favoriten', 'Zuletzt geändert', 'Für mich freigegeben', 'Meine Freigaben', /^\s*Dateianfragen\s*(\d+\s*(eine neue Datei|\d+ neue Dateien)\s*)?$/, 'Papierkorb']],
-        ['Verwaltung', ['Speicherbelegung', 'Doppelte Dateien', 'Mitglieder', 'Einstellungen', 'Auf den Shard umziehen']],
+        ['Verwaltung', ['Speicherbelegung', 'Doppelte Dateien', 'Mitglieder', 'Einstellungen', 'Archiv importieren']],
       ];
       const hairline = await tokenColor(page, '--border');
       for (const [i, [label, links]] of groups.entries()) {
@@ -126,9 +127,9 @@ test.describe('in the home', () => {
         expect(await css(group, 'border-top-width')).toBe(i === 0 ? '0px' : '1px');
         if (i > 0) expect(await css(group, 'border-top-color')).toBe(hairline);
       }
-      // "Auf den Shard umziehen" fits one line: it is as high as a one-word entry.
+      // "Archiv importieren" fits one line: it is as high as a one-word entry.
       const height = (name: string) => nav.getByRole('link', { name, exact: true }).evaluate((el) => el.getBoundingClientRect().height);
-      expect(await height('Auf den Shard umziehen')).toBe(await height('Einstellungen'));
+      expect(await height('Archiv importieren')).toBe(await height('Einstellungen'));
 
       // In a subfolder "Mein Speicher" is still the current place, marked by a straight teal bar.
       const home = nav.getByRole('link', { name: 'Mein Speicher', exact: true });
