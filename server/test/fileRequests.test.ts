@@ -368,6 +368,22 @@ describe('password', () => {
     for (let i = 0; i < 4; i++) expect((await unlock(r.token, w, 'nope')).statusCode).toBe(403);
     expect((await unlock(r.token, w, 'open sesame')).statusCode).toBe(429);
   });
+
+  // files#443: the per-address count is the one of public links, and an IPv6 address counts as its /64 there (#401).
+  it('wrong passwords from an IPv6 /64 count together across requests; another /64 is not blocked (files#443)', async () => {
+    const rs: FileRequest[] = [];
+    for (let i = 0; i < 5; i++) rs.push(await request(await folder(), { password: 'pw' }));
+    for (const r of rs.slice(0, 4)) {
+      const v = await visitor(r.token, '2001:db8::1');
+      for (let i = 0; i < 5; i++) expect((await unlock(r.token, v, 'nope')).json()).toEqual({ code: 'PASSWORD_WRONG' });
+    }
+    const last = rs[4]!;
+    const next = await unlock(last.token, await visitor(last.token, '2001:db8::2'), 'nope');
+    expect(next.statusCode, next.body).toBe(429);
+    expect(next.json()).toEqual({ code: 'TOO_MANY_ATTEMPTS' });
+    expect(Number(next.headers['retry-after'])).toBeGreaterThan(0);
+    expect((await unlock(last.token, await visitor(last.token, '2001:db8:0:ffff::1'), 'pw')).statusCode).toBe(204);
+  });
 });
 
 describe('the owner side', () => {
