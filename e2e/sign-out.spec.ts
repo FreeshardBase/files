@@ -29,9 +29,10 @@ async function signIn(page: Page) {
 async function expectSignedOut(page: Page) {
   await expect(signedOutHeading(page)).toBeVisible();
   await expect(page).toHaveURL(/\/signed-out$/);
-  // The app's brand mark (#314): the 22 px line folder glyph in front of the name, as in the signed-in header.
-  const glyph = page.locator('.app-header .app-title .icon-folder.app-logo');
+  // The app's brand mark (#314): the 22 px app icon (files#431) in front of the name, as in the signed-in header.
+  const glyph = page.locator('.app-header .app-title img.app-logo');
   await expect(glyph).toBeVisible();
+  await expect(glyph).toHaveAttribute('src', '/icons/icon.svg');
   expect((await glyph.boundingBox())?.width).toBe(22);
   expect((await page.request.get('/api/v1/me')).status()).toBe(401);
   expect(await page.evaluate(() => localStorage.length)).toBe(0);

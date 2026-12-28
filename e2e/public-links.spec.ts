@@ -45,10 +45,11 @@ async function visitor(browser: Browser, info: TestInfo, baseURL: string): Promi
   return ctx.newPage();
 }
 
-/** The visitor page carries the app's brand mark (#314): the 22 px line folder glyph in front of the name. */
+/** The visitor page carries the app's brand mark (#314): the 22 px app icon (files#431) in front of the name. */
 async function expectBrandMark(v: Page) {
-  const glyph = v.locator('.app-header .app-title .icon-folder.app-logo');
+  const glyph = v.locator('.app-header .app-title img.app-logo');
   await expect(glyph).toBeVisible();
+  await expect(glyph).toHaveAttribute('src', '/icons/icon.svg');
   expect((await glyph.boundingBox())?.width).toBe(22);
   await expect(v.locator('.app-header .app-title')).toHaveText('Files');
 }

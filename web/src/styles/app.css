@@ -72,13 +72,13 @@ a:where(:hover) { text-decoration: underline; }
   background: var(--surface); border-bottom: var(--border-w) solid var(--border);
 }
 /* The header's padding equals the main area's, so title width plus gap is the sidebar's width. */
-/* Calendar's header (#244): the app's line folder glyph (the PWA icon) at 22 px and the name in the teal line colour. */
+/* Calendar's header (#244): the app icon (files#431, /icons/icon.svg) at 22 px and the name in the teal line colour. */
 .app-title {
   flex: none; box-sizing: border-box; width: calc(var(--nav-width) - var(--space-3));
   display: inline-flex; align-items: center; gap: var(--space-2);
   font: 600 var(--fs-h3) var(--font-ui); color: var(--line);
 }
-.icon.app-logo { width: 22px; height: 22px; }
+.app-logo { display: block; flex: none; width: auto; height: 22px; }
 /* The signed-in member (#160, #244): an initial in the guide's 24 px avatar, the display name beside it, quiet; the
    name is the tooltip too. On the phone only the initial stays (the name stays for screen readers). */
 .app-user {
