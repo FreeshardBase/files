@@ -3,7 +3,6 @@ import { createWriteStream, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startFakeIdp, type FakeIdp } from '../server/test/support/fakeIdp.ts';
-import { freePort } from './freePort.ts';
 
 async function stop(child: ChildProcess | undefined) {
   if (!child || child.exitCode !== null || child.signalCode !== null) return;
@@ -44,7 +43,10 @@ export default async function globalSetup() {
   const port = process.env.E2E_PORT;
   const cloudPort = process.env.E2E_CLOUD_PORT;
   const fullPort = process.env.E2E_FULL_PORT;
-  if (!port || !cloudPort || !fullPort) throw new Error('E2E_PORT, E2E_CLOUD_PORT or E2E_FULL_PORT not set (playwright.config.ts sets them)');
+  const idpPort = process.env.E2E_IDP_PORT;
+  if (!port || !cloudPort || !fullPort || !idpPort) {
+    throw new Error('E2E_PORT, E2E_CLOUD_PORT, E2E_FULL_PORT or E2E_IDP_PORT not set (playwright.config.ts sets them)');
+  }
   const origin = `http://localhost:${port}`;
   // 127.0.0.1, not localhost: cookies are not port-scoped, so the two servers must not share a host name.
   const cloudOrigin = `http://127.0.0.1:${cloudPort}`;
@@ -65,7 +67,7 @@ export default async function globalSetup() {
     rmSync(serverLog, { force: true });
   };
   try {
-    idp = await startFakeIdp({ port: await freePort() });
+    idp = await startFakeIdp({ port: Number(idpPort) });
     const env = {
       ...process.env, NODE_ENV: 'production', FILES_PORT: port, FILES_PUBLIC_URL: origin,
       FILES_DATA_DIR: dataDir, FILES_SESSION_SECRET: 'e2e-session-secret-0123456789abcdef0123',
