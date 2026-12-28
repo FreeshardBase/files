@@ -129,13 +129,15 @@ test('a failing save shows the error and keeps the previous choice (#122)', asyn
     ? route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ code: 'INTERNAL' }) })
     : route.fallback());
 
-  await radio(page, 'English').check();
+  // click(), not check(): the app puts the choice back as soon as the save fails, and check() would race that
+  // (it re-reads the state after its click). The assertions below cover the outcome (factory #113).
+  await radio(page, 'English').click();
   await expect(page.getByRole('alert').filter({ hasText: 'Etwas ist schiefgelaufen. Versuch es später noch einmal.' })).toBeVisible();
   await expect(radio(page, 'Deutsch (Du)')).toBeChecked();
   await expect(radio(page, 'English')).not.toBeChecked();
   await expect(settingsHeading(page)).toHaveText('Einstellungen');
 
-  await radio(page, 'Dunkel').check();
+  await radio(page, 'Dunkel').click();
   await expect(page.getByRole('alert')).toHaveCount(1);
   await expect(radio(page, 'Hell')).toBeChecked();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
