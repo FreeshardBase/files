@@ -5,7 +5,7 @@ import { CreateLinkRequest, LinkToken, UnlockRequest, UpdateLinkRequest, type Er
 import { AppError } from '../errors.ts';
 import { requireUser } from '../auth/guard.ts';
 import { cookieNames } from '../auth/cookies.ts';
-import { AttemptLimiter, checkPassword, PASSWORD_PER_ITEM, PASSWORD_WINDOW_MS } from '../http/attempts.ts';
+import { addressKey, AttemptLimiter, checkPassword, PASSWORD_PER_ITEM, PASSWORD_WINDOW_MS } from '../http/attempts.ts';
 import { readRanged, sendContent } from '../http/content.ts';
 import { normalizeUserPath } from '../storage/resolveInRoot.ts';
 import { ownerSource, parseSource, resolveSource } from '../storage/resolveSource.ts';
@@ -114,7 +114,7 @@ export async function registerLinkRoutes(app: FastifyInstance, perIp: AttemptLim
     await backendOf(row);
     const hash = row.password_hash;
     if (hash === null) return reply.status(204).send();
-    await checkPassword(reply, [[perLink, `link:${row.id}`], [perIp, `ip:${req.ip}`]], () => verifyPassword(hash, password));
+    await checkPassword(reply, [[perLink, `link:${row.id}`], [perIp, `ip:${addressKey(req.ip)}`]], () => verifyPassword(hash, password));
     const until = Date.now() + UNLOCK_MS;
     reply.setCookie(cookie, unlockValue(row, until), { signed: true, httpOnly: true, sameSite: 'strict', path: `/s/${row.token}/`,
       secure: cookieNames(config).prefixed, maxAge: UNLOCK_MS / 1000 });
