@@ -371,6 +371,9 @@ a:where(:hover) { text-decoration: underline; }
 .mine-rows .share-name { flex-basis: 100%; }
 /* File requests (#217): the member's list with its badge of new files, and the visitor's drop zone; see DESIGN.md */
 .request-list .share-level { flex-basis: 100%; }
+/* A received file (#390): icon | name, the facts on a muted line under the name's text, never under the icon. */
+.received-list li { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+.received-list .received-facts { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
 .request-badge, .nav-badge {
   flex: none; padding: 0 var(--space-2); border: var(--border-w) solid var(--accent); border-radius: 999px;
   font-size: var(--fs-small); font-variant-numeric: tabular-nums; color: var(--accent);

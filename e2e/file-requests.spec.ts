@@ -441,3 +441,46 @@ test('#426: on a phone the locked file request page\'s password field and "Open"
     await cleanUp(page, dir);
   }
 });
+
+// files#390: in the Files dialog of a request, a received file's facts (pill, size, sender, date) sit on their own muted
+// line under the name, indented to the name's text (DESIGN.md "Stacked rows"); the date never wraps back under the icon.
+test('#390: a received file\'s date sits under its name, never under the icon, and the dates line up', async ({ page, browser, baseURL }, info) => {
+  const dir = `request390-${tag(info)}`;
+  await setup(page, dir);
+  const title = `Received ${tag(info)}`;
+  const headers = await apiHeaders(page);
+  const r = await page.request.post('/api/v1/requests', { headers, data: { source: 'home', path: `/${dir}`, label: title, askName: true } });
+  expect(r.status(), await r.text()).toBe(201);
+  const { token } = await r.json();
+  try {
+    const v = await visitor(browser, info, baseURL!);
+    await v.goto(`/r/${token}`);
+    await v.getByLabel('Your name (optional)').fill('Test User');
+    // Same content length, so both rows' size reads the same and only the name's length differs.
+    const names = ['Rechnung Oktober 2026 für Test User.pdf', 'Beleg.txt'];
+    await v.getByTestId('request-picker').setInputFiles(names.map((name) => ({ name, mimeType: 'application/octet-stream', buffer: Buffer.from('twelve bytes') })));
+    const yours = v.getByRole('list', { name: 'Your files' });
+    for (const name of names) await expect(yours.getByRole('listitem').filter({ hasText: name })).toContainText('Sent');
+    await v.context().close();
+
+    await page.goto('/requests');
+    const item = page.getByRole('list', { name: /Dateianfragen|File requests/ }).getByRole('listitem').filter({ hasText: title });
+    await item.getByRole('button', { name: new RegExp(`(Dateien anzeigen, die über ${escape(title)}|Show the files received through ${escape(title)})`) }).click();
+    const files = page.getByRole('dialog', { name: new RegExp(escape(title)) });
+    await expect(files.getByRole('listitem')).toHaveCount(2);
+    const dateXs: number[] = [];
+    for (const name of names) {
+      const row = files.getByRole('listitem').filter({ hasText: name });
+      const link = (await row.getByRole('link', { name, exact: true }).boundingBox())!;
+      const icon = (await row.locator('.icon-file').boundingBox())!;
+      const date = (await row.locator('.share-level').last().boundingBox())!;
+      expect(date.x, `${name}: date starts at the name's text`).toBeGreaterThanOrEqual(link.x - 0.5);
+      expect(date.x, `${name}: date is not under the icon`).toBeGreaterThanOrEqual(icon.x + icon.width);
+      expect(date.y, `${name}: facts on the line under the name`).toBeGreaterThanOrEqual(link.y + link.height - 0.5);
+      dateXs.push(date.x);
+    }
+    expect(Math.abs(dateXs[0] - dateXs[1]), 'the dates line up').toBeLessThanOrEqual(0.5);
+  } finally {
+    await cleanUp(page, dir);
+  }
+});
