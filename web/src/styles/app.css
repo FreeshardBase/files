@@ -750,8 +750,14 @@ a:where(:hover) { text-decoration: underline; }
   .toolbar-actions .new-folder-button, .toolbar-actions .upload-buttons { display: none; }
   .item-menu.add-menu { display: flex; flex: none; }
 }
-/* Desktop drop: the folder area takes the dashed teal hairline of a drop target. */
-.folder.drop-active { outline: 1.5px dashed var(--line); outline-offset: var(--space-2); border-radius: var(--radius-tile); }
+/* A drop into the open folder (files from the desktop, or items dragged over from the other pane, #218): the folder's
+   contents take the dashed teal hairline of a drop target, drawn inside their own box, so it never runs over the crumbs
+   or the toolbar and a scrolling pane never cuts it off (files#440). It takes no pointer events, so the drag's
+   enter/leave stay with the rows and the section. */
+.folder.drop-active .folder-content::after, .folder.items-over .folder-content::after {
+  content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  border: 1.5px dashed var(--line); border-radius: var(--radius-tile);
+}
 .drop-hint { margin: 0 0 var(--space-3); color: var(--line); font-size: var(--fs-small); }
 
 /* Upload panel: a sheet under the folder's toolbar (above the page on other views), one row per file with a thin teal
@@ -1378,7 +1384,6 @@ a.tag-chip:hover, .tag-chip a:hover { color: var(--line); }
 .workspace.dual .page { max-width: none; }
 /* The upload and transfer sheets above two panes span them too, so both end at the right pane's edge (#389). */
 .app-main:has(.workspace.dual) .upload-panel { max-width: none; }
-.folder.items-over { outline: 1.5px dashed var(--line); outline-offset: calc(-1 * var(--space-1)); border-radius: var(--radius-tile); }
 .settings-hint { margin: 0 0 var(--space-2) calc(18px + var(--space-2)); color: var(--ink-muted); font-size: var(--fs-small); }
 /* Tabs (#219): a strip over each pane's folder, the open tab joined to the content under the hairline. */
 .workspace.tabbed:not(.dual) { max-width: 960px; }
