@@ -420,6 +420,7 @@
     "save": "Save",
     "saveSearch": "Save as smart folder",
     "saved": "Smart folder saved",
+    "created": "Smart folder saved. You’ll find it in the sidebar under “{group}”.",
     "renamed": "Smart folder renamed to “{name}”",
     "needsName": "Give the smart folder a name.",
     "needsCriterion": "Fill in at least one field besides the places.",
@@ -431,7 +432,18 @@
     "deleteTitle": "Delete the smart folder?",
     "deleteMessage": "“{name}” will be removed from the sidebar. Its files stay where they are.",
     "empty": "Nothing matches right now.",
-    "more": "There are more matches. Narrow the smart folder to see them."
+    "more": "There are more matches. Narrow the smart folder to see them.",
+    "kind": "Smart folder",
+    "criteria": {
+      "shows": "Shows: {criteria}",
+      "name": "name contains “{text}”",
+      "tag": "tag “{tag}”",
+      "days": "changed in the last {days} day | changed in the last {days} days",
+      "sizeRange": "{min} to {max}",
+      "sizeMin": "at least {min}",
+      "sizeMax": "at most {max}",
+      "allPlaces": "all places"
+    }
   },
   "recent": {
     "title": "Recent",

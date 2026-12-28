@@ -8,11 +8,19 @@ export const useSmartFoldersStore = defineStore('smartFolders', {
     items: [] as SmartFolder[],
     loaded: false,
     error: null as ApiFailure | null,
+    /** A folder just saved from the search (files#442): its page says once where it is in the sidebar. */
+    justCreated: null as string | null,
   }),
   getters: {
     byId: (s) => (id: string): SmartFolder | undefined => s.items.find((f) => f.id === id),
   },
   actions: {
+    /** True only for the folder just saved from the search, and only once; any open of a smart folder clears it. */
+    takeJustCreated(id: string): boolean {
+      const fresh = this.justCreated === id;
+      this.justCreated = null;
+      return fresh;
+    },
     async load() {
       this.error = null;
       try { this.items = (await api.get<SmartFolderList>('/api/v1/smart-folders')).items; }

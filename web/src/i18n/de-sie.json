@@ -420,6 +420,7 @@
     "save": "Speichern",
     "saveSearch": "Als intelligenten Ordner speichern",
     "saved": "Intelligenter Ordner gespeichert",
+    "created": "Intelligenter Ordner gespeichert. Sie finden ihn in der Seitenleiste unter „{group}“.",
     "renamed": "Intelligenter Ordner umbenannt in „{name}“",
     "needsName": "Bitte geben Sie dem intelligenten Ordner einen Namen.",
     "needsCriterion": "Bitte füllen Sie außer den Orten mindestens ein Feld aus.",
@@ -431,7 +432,18 @@
     "deleteTitle": "Intelligenten Ordner löschen?",
     "deleteMessage": "„{name}“ verschwindet aus der Seitenleiste. Seine Dateien bleiben, wo sie sind.",
     "empty": "Gerade passt nichts.",
-    "more": "Es gibt weitere Treffer. Bitte grenzen Sie den intelligenten Ordner ein, um sie zu sehen."
+    "more": "Es gibt weitere Treffer. Bitte grenzen Sie den intelligenten Ordner ein, um sie zu sehen.",
+    "kind": "Intelligenter Ordner",
+    "criteria": {
+      "shows": "Zeigt: {criteria}",
+      "name": "Name enthält „{text}“",
+      "tag": "Tag „{tag}“",
+      "days": "in den letzten {days} Tag geändert | in den letzten {days} Tagen geändert",
+      "sizeRange": "{min} bis {max}",
+      "sizeMin": "mindestens {min}",
+      "sizeMax": "höchstens {max}",
+      "allPlaces": "alle Orte"
+    }
   },
   "recent": {
     "title": "Zuletzt geändert",

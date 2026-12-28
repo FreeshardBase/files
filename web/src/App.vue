@@ -416,7 +416,7 @@ onMounted(async () => {
                 class="nav-smart"
               >
                 <span
-                  class="icon icon-search"
+                  class="icon icon-smart-folder"
                   aria-hidden="true"
                 />
                 <span class="nav-smart-name">{{ f.name }}</span>
