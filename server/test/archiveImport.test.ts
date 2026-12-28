@@ -163,7 +163,9 @@ describe('archive import after a restart', () => {
     const r = await startImport(t1, a, dir, ['big.zip']);
     expect(r.statusCode, r.body).toBe(201);
     const id = r.json().id as string;
-    const mid = await until(() => jobOf(t1, a, id), (j) => j.done >= 10, 'some entries imported');
+    // Opening the archive and listing its 400 entries took over 15 s once while the rest of a test suite loaded the
+    // machine (factory #360): the same budget as the resumed job below, and the test's own timeout covers both waits.
+    const mid = await until(() => jobOf(t1, a, id), (j) => j.done >= 10, 'some entries imported', 50_000);
     expect(mid.status).toBe('running');
     await t1.close();
     const t2 = await startTestApp({}, undefined, undefined, { dataDir });
@@ -178,5 +180,5 @@ describe('archive import after a restart', () => {
       await t2.close();
       rmSync(dataDir, { recursive: true, force: true });
     }
-  }, 60_000);
+  }, 120_000);
 });
