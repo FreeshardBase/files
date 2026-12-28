@@ -359,3 +359,33 @@ test('a received file in the Files dialog opens the request\'s folder with it se
   await expect(row('Anderes.txt')).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
+
+// files#427: one new file reads as a figure like two, "1 neu" and not "eine neu", in de-du, de-sie and en.
+test('#427: a request\'s badge counts one new file as "1 neu" / "1 new" in every locale', async ({ page, browser, baseURL }, info) => {
+  const dir = `request427-${tag(info)}`;
+  await setup(page, dir);
+  const title = `One ${tag(info)}`;
+  const address = await createRequest(page, dir, title);
+  const v = await visitor(browser, info, baseURL!);
+  await v.goto(address);
+  await v.getByTestId('request-picker').setInputFiles([{ name: 'beleg.pdf', mimeType: 'application/pdf', buffer: Buffer.from('one') }]);
+  await expect(v.getByRole('list', { name: 'Your files' }).getByRole('listitem').filter({ hasText: 'beleg.pdf' })).toContainText('Sent');
+  await v.context().close();
+
+  const { csrfToken } = await (await page.request.get('/api/v1/me')).json();
+  const headers = { 'x-csrf-token': csrfToken, origin: new URL(page.url()).origin };
+  const putLocale = async (locale: 'de-du' | 'de-sie' | 'en' | null) => {
+    const r = await page.request.put('/api/v1/settings', { data: { locale, theme: 'system' }, headers });
+    expect(r.status(), await r.text()).toBe(200);
+  };
+  try {
+    for (const [locale, want] of [['de-du', '1 neu'], ['de-sie', '1 neu'], ['en', '1 new']] as const) {
+      await putLocale(locale);
+      await page.goto('/requests');
+      const item = page.getByRole('list', { name: /Dateianfragen|File requests/ }).getByRole('listitem').filter({ hasText: title });
+      await expect(item.locator('.request-badge'), locale).toHaveText(want);
+    }
+  } finally {
+    await putLocale(null);
+  }
+});

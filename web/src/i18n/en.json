@@ -781,7 +781,7 @@
     "showLabel": "Show the files received through {name}",
     "into": "into {where}",
     "received": "no files yet | one file | {count} files",
-    "newFiles": "one new | {count} new",
+    "newFiles": "{count} new | {count} new",
     "pending": "no unfinished upload | one unfinished upload | {count} unfinished uploads",
     "discard": "Discard unfinished",
     "discardLabel": "Discard the unfinished uploads to {name}",

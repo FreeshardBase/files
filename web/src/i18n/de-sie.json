@@ -781,7 +781,7 @@
     "showLabel": "Dateien anzeigen, die über {name} gekommen sind",
     "into": "nach {where}",
     "received": "noch keine Dateien | eine Datei | {count} Dateien",
-    "newFiles": "eine neu | {count} neu",
+    "newFiles": "{count} neu | {count} neu",
     "pending": "kein unfertiger Upload | ein unfertiger Upload | {count} unfertige Uploads",
     "discard": "Unfertige verwerfen",
     "discardLabel": "Unfertige Uploads an {name} verwerfen",
