@@ -140,7 +140,10 @@ async function confirmed() {
     >
       {{ $t(`errors.${trash.error.code}`) }}
     </p>
-    <p v-else-if="trash.items.length === 0">
+    <p
+      v-else-if="trash.items.length === 0"
+      class="recent-empty"
+    >
       {{ $t('trash.empty') }}
     </p>
     <table

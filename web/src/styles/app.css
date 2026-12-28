@@ -193,7 +193,8 @@ a:where(:hover) { text-decoration: underline; }
 .page.page-narrow { max-width: 720px; }
 
 /* ---- trash and recent views (the recent list reuses the trash list's columns) ---- */
-.recent-empty { color: var(--ink-muted); }
+/* Every non-folder empty sentence is muted (DESIGN.md "Empty states", #424). */
+.recent-empty, .favourites-empty { color: var(--ink-muted); }
 /* The type scale (#239): the view title is h2, a section heading h3, the small heading in a dialog stays small. */
 .view-title { margin: 0; font-size: var(--fs-h2); font-weight: 600; }
 .view-title:focus { outline: none; }
