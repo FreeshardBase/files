@@ -68,7 +68,8 @@ test('a link styled as a button is an outline button in a list row, like the but
     await page.emulateMedia({ colorScheme: scheme });
     const dir = await folderWithFile(page, info, 'b1', scheme);
     await openFolder(page, dir);
-    // Starred, the file is listed in Recent ("Open folder", a link) and in Favourites ("Open" link beside "Remove").
+    // Starred, the file is listed in Recent ("Open folder", a link) and in Favourites ("Open folder", a link styled as an
+    // icon button, beside the star button, files#447).
     await menuButton(page, 'ledger.csv').click();
     await page.getByRole('menuitem', { name: /Add to favourites|Zu Favoriten hinzufügen/ }).click();
     await expect(page.getByRole('status')).toContainText(/ledger\.csv/);
@@ -82,13 +83,15 @@ test('a link styled as a button is an outline button in a list row, like the but
 
     await page.goto('/favourites');
     const favRow = page.locator('tbody tr').filter({ hasText: 'ledger.csv' }).filter({ hasText: dir.slice(1) }).first();
-    const openLink = favRow.locator('a.button');
-    const remove = favRow.locator('button.button');
+    const openLink = favRow.locator('a.icon-button');
+    const remove = favRow.locator('button.icon-button');
     await expect(openLink).toBeVisible();
-    await settled(remove, 'border-top-color').toBe(await resolved(page, 'var(--border-control)'));
-    for (const prop of ['border-top-width', 'border-top-color', 'padding-left', 'color']) {
+    await expect(favRow.locator('.button')).toHaveCount(0);
+    for (const prop of ['border-top-width', 'border-top-color', 'padding-left']) {
       await settled(openLink, prop).toBe(await style(remove, prop));
     }
+    // Their line icons are masks in the line tone (the text colour of an icon button draws nothing).
+    await settled(openLink.locator('.icon'), 'background-color').toBe(await style(remove.locator('.icon'), 'background-color'));
     expect((await box(openLink)).height).toBeCloseTo((await box(remove)).height, 0);
     await remove.click();
   }

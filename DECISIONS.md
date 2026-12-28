@@ -1482,3 +1482,14 @@ Question: the desktop toolbar had two upload buttons, "Upload" and "Upload folde
 - **One picker cannot.** A file input with `webkitdirectory` picks only a folder, without it only files; the browser has no dialog for both. So the desktop gets one menu button "Upload ⌄" with "Files…" and "Folder…", the pattern of the phone's menu (#245): `ItemMenu` with `text`, so it opens, flips and closes like every item menu and returns the focus to its button. This replaces "The desktop keeps its three buttons" of #245 M3; "New folder" keeps its own button (and Shift+N), so it is not in this menu.
 - **The entries click the toolbar's own two inputs** (`UploadButton.vue`, now the inputs only, `hidden`), so there is still one upload path; the phone's menu, the empty area's context menu (#340) and dropping are unchanged. No input is in the tab order or holds the focus.
 - **A dialog opened by an upload returns to the visible menu button**, the desktop's or the phone's.
+
+## 2026-12-25: Favourites: "Open folder" and the star (files#447, factory #514)
+
+Question: Favourites had no way to the folder a favourite is in, and "Remove" read as deleting the file.
+
+- **"Open folder" beside the location**, an icon button with the folder icon (label and tooltip "Open folder"). It opens the folder the favourite is in with it selected and focused (`?select=`, the mechanism of Recent, #235), for a folder too; no new route. The name opens the favourite as "Open" did (a folder itself, a file its folder), so nothing is lost.
+- **The filled star replaces "Remove"**, labelled "Remove from favourites" like the menu entry, because the star means the favourite everywhere else. It calls the same `DELETE /api/v1/favourites/:id`: the item stays where it is and is not moved to the trash. A favourite whose source is gone keeps only the star.
+- **Both are in the tab order** (unlike the folder list's star with `tabindex=-1`, whose row has its own keys): this list has no row keyboard.
+- The location stays the one-line text of #244, only smaller; no clickable crumbs.
+
+Not chosen: text buttons "Open folder"/"Remove from favourites" (the row gets wider than the stacked layout allows on a phone), clickable crumbs (a second way of navigating without a need in files#447).

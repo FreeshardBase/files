@@ -356,6 +356,7 @@
     "removed": "“{name}” removed from favourites",
     "failedHeading": "The favourite could not be changed:",
     "open": "Open",
+    "openFolder": "Open folder",
     "openLabel": "Open {name}",
     "removeShort": "Remove",
     "removeLabel": "Remove {name} from favourites",

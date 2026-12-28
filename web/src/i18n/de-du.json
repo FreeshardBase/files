@@ -356,6 +356,7 @@
     "removed": "„{name}“ aus den Favoriten entfernt",
     "failedHeading": "Der Favorit konnte nicht geändert werden:",
     "open": "Öffnen",
+    "openFolder": "Ordner öffnen",
     "openLabel": "{name} öffnen",
     "removeShort": "Entfernen",
     "removeLabel": "{name} aus den Favoriten entfernen",

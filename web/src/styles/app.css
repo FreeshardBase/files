@@ -608,11 +608,12 @@ a:where(:hover) { text-decoration: underline; }
 /* The link around a name may shrink below its longest word (#336); the name breaks it instead of widening the row. It
    keeps 8rem (or the whole block, if narrower) beside its tag chips, which cut their text instead. */
 .file-list .name-inner > a, .file-list .name-inner > .link { min-width: min(100%, 8rem); }
-/* A row's name is a bare link; a link styled as a button ("Open", "Open folder") keeps the button look (#238). */
-.file-list a:not(.button), .file-list .link {
+/* A row's name is a bare link; a link styled as a button ("Open", "Open folder") keeps the button look (#238), a link
+   styled as an icon button (Favourites' "Open folder", files#447) its icon-button look. */
+.file-list a:not(.button, .icon-button), .file-list .link {
   color: var(--ink); text-decoration: none; font: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left;
 }
-.file-list a:not(.button):hover, .file-list .link:hover { color: var(--line); text-decoration: underline; }
+.file-list a:not(.button, .icon-button):hover, .file-list .link:hover { color: var(--line); text-decoration: underline; }
 /* A row under the pointer takes a 3 % ink tint (#238); a selected row keeps its teal tint. */
 .file-list tbody tr:not(.virtual-spacer, .selected):hover { background: color-mix(in srgb, var(--ink) 3%, transparent); }
 /* Sortable headers (#226): the label is the button; the sorted column is teal with an arrow, like the current view. */
@@ -963,8 +964,10 @@ a:where(:hover) { text-decoration: underline; }
 
 /* Item action menu (menu button pattern): a sheet-like popup, hairline border, no shadow. */
 .item-menu { position: relative; display: flex; justify-content: flex-end; }
+/* Border box (files#447): a link or label styled as an icon button is as tall as a <button> one, whose box the browser
+   already sizes so; otherwise the phone's 44 px minimum adds the padding (68 px beside the star in Favourites). */
 .icon-button {
-  display: inline-flex; align-items: center; justify-content: center; padding: 6px;
+  display: inline-flex; align-items: center; justify-content: center; padding: 6px; box-sizing: border-box;
   border: var(--border-w) solid transparent; border-radius: var(--radius-control); background: transparent; cursor: pointer;
 }
 .icon-button:hover, .icon-button[aria-expanded='true'] { border-color: var(--border-cool); }
@@ -1197,6 +1200,11 @@ a:where(:hover) { text-decoration: underline; }
 .star-button { display: inline-flex; align-items: center; gap: var(--space-2); }
 .star-button .icon { width: 16px; height: 16px; }
 .favourite-unavailable { display: block; font-size: var(--fs-small); color: var(--danger); }
+/* Favourites (files#447): a narrow location with "Open folder" beside it; the filled star removes the favourite.
+   The tag list shares .favourites-list, so the rules hold for the Favourites page only. */
+.page.favourites .origin-line { display: flex; align-items: center; gap: var(--space-1); min-width: 0; }
+.page.favourites .origin-text { font-size: var(--fs-small); }
+.page.favourites .open-folder .icon, .page.favourites .star-toggle .icon { width: 18px; height: 18px; }
 
 /* Tags (#212): an outlined pill in the ink tone with a dot in the tag's colour, one of five guide tokens (DESIGN.md). */
 .tag-chips { display: flex; flex-wrap: wrap; gap: var(--space-1); margin: 0; padding: 0; list-style: none; min-width: 0; }
