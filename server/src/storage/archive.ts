@@ -35,7 +35,12 @@ class BackendReader extends yauzl.RandomAccessReader {
     const out = new PassThrough();
     if (end <= start) { out.end(); return out; }
     this.backend.read(this.path, { start, end: end - 1 }).then(
-      (r) => { pipeline(r.stream, out, () => undefined); }, // a failure on either side destroys `out`, and yauzl reports it
+      (r) => {
+        // The entry's stream was closed meanwhile (an import stopped at shutdown, factory #137): its bytes are not wanted.
+        // Piping into the destroyed `out` would throw ERR_STREAM_UNABLE_TO_PIPE right here, in a callback no one awaits.
+        if (out.destroyed) { r.stream.destroy(); return; }
+        pipeline(r.stream, out, () => undefined); // a failure on either side destroys `out`, and yauzl reports it
+      },
       (e: unknown) => { out.destroy(e instanceof Error ? e : new Error(String(e))); });
     return out;
   }
