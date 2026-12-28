@@ -177,64 +177,67 @@ const cloudText = (q: { used: number; total?: number }) => (q.total === undefine
         </div>
       </template>
 
-      <h2 class="storage-heading">
-        {{ $t('storage.clouds') }}
-      </h2>
-      <p
-        v-if="storage.overview.connections.length === 0"
-        class="recent-empty"
-      >
-        {{ $t('storage.noClouds') }}
-      </p>
-      <ul
-        v-else
-        class="storage-clouds"
-      >
-        <li
-          v-for="c in storage.overview.connections"
-          :key="c.source"
-          class="storage-source"
+      <!-- files#439: the cloud part only where the shell shows cloud accounts at all (#434). -->
+      <template v-if="connections.cloudsOffered">
+        <h2 class="storage-heading">
+          {{ $t('storage.clouds') }}
+        </h2>
+        <p
+          v-if="storage.overview.connections.length === 0"
+          class="recent-empty"
         >
-          <span class="storage-name">{{ nameOf(c) }}</span>
-          <template v-if="c.quota">
-            <i18n-t
-              :keypath="c.quota.total === undefined ? 'storage.cloudUsedNoLimit' : 'storage.usedOf'"
-              tag="p"
+          {{ $t('storage.noClouds') }}
+        </p>
+        <ul
+          v-else
+          class="storage-clouds"
+        >
+          <li
+            v-for="c in storage.overview.connections"
+            :key="c.source"
+            class="storage-source"
+          >
+            <span class="storage-name">{{ nameOf(c) }}</span>
+            <template v-if="c.quota">
+              <i18n-t
+                :keypath="c.quota.total === undefined ? 'storage.cloudUsedNoLimit' : 'storage.usedOf'"
+                tag="p"
+                class="storage-figures"
+                scope="global"
+              >
+                <template #used>
+                  <span class="value-mono">{{ size(c.quota.used) }}</span>
+                </template>
+                <template #total>
+                  <span
+                    v-if="c.quota.total !== undefined"
+                    class="value-mono"
+                  >{{ size(c.quota.total) }}</span>
+                </template>
+              </i18n-t>
+              <UsageBar
+                v-if="c.quota.total !== undefined"
+                :used="c.quota.used"
+                :total="c.quota.total"
+                :label="$t('storage.cloudBar', { name: nameOf(c) })"
+                :text="cloudText(c.quota)"
+              />
+            </template>
+            <p
+              v-else-if="c.quota === null"
               class="storage-figures"
-              scope="global"
             >
-              <template #used>
-                <span class="value-mono">{{ size(c.quota.used) }}</span>
-              </template>
-              <template #total>
-                <span
-                  v-if="c.quota.total !== undefined"
-                  class="value-mono"
-                >{{ size(c.quota.total) }}</span>
-              </template>
-            </i18n-t>
-            <UsageBar
-              v-if="c.quota.total !== undefined"
-              :used="c.quota.used"
-              :total="c.quota.total"
-              :label="$t('storage.cloudBar', { name: nameOf(c) })"
-              :text="cloudText(c.quota)"
-            />
-          </template>
-          <p
-            v-else-if="c.quota === null"
-            class="storage-figures"
-          >
-            {{ $t('storage.cloudUnknown') }}
-          </p>
-          <p
-            v-else-if="c.error"
-            class="storage-error"
-          >
-            {{ $t(`errors.${c.error.code}`) }}
-          </p>
-        </li>
-      </ul>
+              {{ $t('storage.cloudUnknown') }}
+            </p>
+            <p
+              v-else-if="c.error"
+              class="storage-error"
+            >
+              {{ $t(`errors.${c.error.code}`) }}
+            </p>
+          </li>
+        </ul>
+      </template>
 
       <h2 class="storage-heading">
         {{ $t('storage.largest') }}

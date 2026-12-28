@@ -110,3 +110,12 @@ test.describe('with a cloud provider', () => {
     await expect(page.getByRole('heading', { name: /Cloud-Konten|Cloud accounts/ })).toBeVisible();
   });
 });
+
+test('#439: the storage page says nothing about cloud accounts', async ({ page }) => {
+  await signedIn(page);
+  await page.goto('/storage');
+  const main = page.getByRole('main');
+  await expect(main.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(main.locator('.storage-source').first()).toBeVisible();
+  await expect(main.getByText(/Cloud/i)).toHaveCount(0);
+});
