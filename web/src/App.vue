@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useSessionStore } from './stores/session.ts';
 import { loginFailed, takeInterruptedAction } from './api/client.ts';
@@ -15,6 +15,10 @@ import { folderRoute } from './api/paths.ts';
 import { useFavouritesStore } from './stores/favourites.ts';
 import { useSmartFoldersStore } from './stores/smartFolders.ts';
 import ShortcutsDialog from './components/ShortcutsDialog.vue';
+import ShortcutsTable from './components/ShortcutsTable.vue';
+import KeyHint from './components/KeyHint.vue';
+import { installKeyHints } from './keyHints.ts';
+import { PAGE_COLUMN_PX, PINNED_WIDTH_PX, shortcutsPinned } from './shortcutsPin.ts';
 import StateAlert from './components/StateAlert.vue';
 import { useRequestsStore } from './stores/requests.ts';
 import { useDiskStore } from './stores/storage.ts';
@@ -95,15 +99,58 @@ const readOnlyPlace: Place = { key: 'read-only' };
 const initial = computed(() => Array.from(session.me ? memberName(session.me).trim() : '')[0]?.toLocaleUpperCase() ?? '');
 // "?" opens the keyboard shortcuts, except while typing or while another dialog is open.
 const shortcutsOpen = ref(false);
+// Pinned (files#433), the list stands as a sidebar on the right while the main area keeps the 960 px page column beside
+// it (DESIGN.md), measured on the shell's body, so it holds for one pane and for two. Then "?" and the header button go
+// to the sidebar instead of opening the same list a second time; without room the dialog opens as before.
+const bodyEl = ref<HTMLElement | null>(null);
+const navEl = ref<HTMLElement | null>(null);
+const pinnedEl = ref<HTMLElement | null>(null);
+const shortcutsButton = ref<HTMLButtonElement | null>(null);
+const pinRoom = ref(false);
+function measurePinRoom() {
+  const body = bodyEl.value, nav = navEl.value, main = body?.querySelector<HTMLElement>('.app-main');
+  if (!body || !nav || !main || getComputedStyle(body).flexDirection !== 'row') { pinRoom.value = false; return; }
+  const m = getComputedStyle(main);
+  const column = body.clientWidth - nav.offsetWidth - parseFloat(m.paddingLeft) - parseFloat(m.paddingRight) - PINNED_WIDTH_PX;
+  pinRoom.value = column >= PAGE_COLUMN_PX;
+}
+let bodyObserver: ResizeObserver | null = null;
+watch(bodyEl, (body) => {
+  bodyObserver?.disconnect();
+  bodyObserver = null;
+  if (body) { bodyObserver = new ResizeObserver(measurePinRoom); bodyObserver.observe(body); }
+  measurePinRoom();
+}, { flush: 'post' });
+const showPinned = computed(() => !!session.me && shortcutsPinned.value && pinRoom.value);
+async function focusPinned() {
+  await nextTick();
+  pinnedEl.value?.focus();
+}
+function openShortcuts() {
+  if (showPinned.value) void focusPinned();
+  else shortcutsOpen.value = true;
+}
+function onPinned() {
+  if (!pinRoom.value) return; // stored; the dialog says the list comes once there is room
+  shortcutsOpen.value = false;
+  void focusPinned();
+}
+async function unpin() {
+  shortcutsPinned.value = false;
+  await nextTick();
+  shortcutsButton.value?.focus();
+}
 function onKey(e: KeyboardEvent) {
   if (e.key !== '?' || e.ctrlKey || e.metaKey || e.altKey || shortcutsOpen.value || !session.me) return;
   const at = e.target instanceof HTMLElement ? e.target : null;
   if (at?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return;
   if (document.querySelector('[aria-modal="true"]')) return;
   e.preventDefault();
-  shortcutsOpen.value = true;
+  openShortcuts();
 }
 window.addEventListener('keydown', onKey);
+// Holding Alt shows the keys on the buttons they trigger (files#433, keyHints.ts).
+const stopKeyHints = publicPage ? () => {} : installKeyHints();
 // Leaving the page while uploads run asks first (#233): what was sent of a tus upload stays, but the browser forgets the
 // file, so it has to be picked again to go on. The browser words the question itself.
 const uploads = useUploadsStore();
@@ -113,6 +160,8 @@ onUnmounted(() => {
   window.removeEventListener('online', onConnectivity); window.removeEventListener('offline', onConnectivity);
   window.removeEventListener('keydown', onKey);
   window.removeEventListener('beforeunload', onBeforeUnload);
+  stopKeyHints();
+  bodyObserver?.disconnect();
 });
 onMounted(async () => {
   if (publicPage) return;
@@ -158,16 +207,18 @@ onMounted(async () => {
           aria-hidden="true"
         >{{ initial }}</span><span class="app-user-name">{{ memberName(session.me) }}</span></span>
         <button
+          ref="shortcutsButton"
           type="button"
           class="icon-button shortcuts-button"
           :aria-label="$t('shortcuts.title')"
           :title="$t('shortcuts.title')"
-          @click="shortcutsOpen = true"
+          @click="openShortcuts"
         >
           <span
             class="icon icon-keyboard"
             aria-hidden="true"
           />
+          <KeyHint shortcut="help" />
         </button>
         <button
           type="button"
@@ -215,7 +266,9 @@ onMounted(async () => {
     </p>
     <ShortcutsDialog
       v-if="shortcutsOpen"
+      :room="pinRoom"
       @close="shortcutsOpen = false"
+      @pinned="onPinned"
     />
     <p
       v-if="!online"
@@ -230,9 +283,11 @@ onMounted(async () => {
     </p>
     <div
       v-if="!loginFailedHere"
+      ref="bodyEl"
       class="app-body"
     >
       <nav
+        ref="navEl"
         class="app-nav"
         :class="{ open: placesOpen }"
         :aria-label="$t('nav.sources')"
@@ -551,6 +606,32 @@ onMounted(async () => {
           </p>
         </section>
       </main>
+      <aside
+        v-if="showPinned"
+        ref="pinnedEl"
+        class="shortcuts-pinned"
+        aria-labelledby="shortcuts-pinned-title"
+        tabindex="-1"
+      >
+        <div class="shortcuts-pinned-inner">
+          <div class="shortcuts-pinned-head">
+            <h2
+              id="shortcuts-pinned-title"
+              class="shortcuts-pinned-title"
+            >
+              {{ $t('shortcuts.title') }}
+            </h2>
+            <button
+              type="button"
+              class="button"
+              @click="unpin"
+            >
+              {{ $t('shortcuts.unpin') }}
+            </button>
+          </div>
+          <ShortcutsTable />
+        </div>
+      </aside>
     </div>
     <main
       v-else

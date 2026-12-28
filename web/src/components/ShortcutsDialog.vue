@@ -1,20 +1,19 @@
 <script setup lang="ts">
-// The keyboard shortcuts (#160): opened by "?" outside a text field or by the header button. The list is what FileList,
-// ItemMenu, the gallery, FolderView (Shift+N, #221; two panes, #218; tabs, #219) and AppDialog actually handle; nothing
-// here is a shortcut of its own. The keys of two panes and of tabs show while the member has them on.
-// Key names are translated too ("Strg", "Entf").
-import { computed } from 'vue';
+// The keyboard shortcuts (#160): opened by "?" outside a text field or by the header button; the list itself is
+// ShortcutsTable. "Pin" (files#433) keeps it as a sidebar on the right: with room for it the dialog closes and the
+// sidebar takes over; without room the choice stays stored, the dialog says so and offers "Unpin".
 import { useI18n } from 'vue-i18n';
 import AppDialog from './AppDialog.vue';
-import { useLayoutStore } from '../stores/layout.ts';
+import ShortcutsTable from './ShortcutsTable.vue';
+import { shortcutsPinned } from '../shortcutsPin.ts';
 
-const emit = defineEmits<{ close: [] }>();
+const emit = defineEmits<{ close: [], pinned: [] }>();
+defineProps<{ room: boolean }>();
 const { t } = useI18n();
-const layout = useLayoutStore();
-const SHORTCUTS = computed(() => ['arrows', 'galleryArrows', 'homeEnd', 'open', 'select', 'selectAll', 'rename', 'trash', 'cut', 'copy',
-  'paste', 'moveTo', 'copyTo', 'newFolder', 'menu', 'clearSelection', 'close', 'history', 'help',
-  ...(layout.dualPane ? ['switchPane', 'copyOther', 'moveOther'] : []),
-  ...(layout.tabs ? ['newTab', 'closeTab', 'openTab'] : [])]);
+function togglePin() {
+  shortcutsPinned.value = !shortcutsPinned.value;
+  if (shortcutsPinned.value) emit('pinned');
+}
 </script>
 
 <template>
@@ -22,30 +21,21 @@ const SHORTCUTS = computed(() => ['arrows', 'galleryArrows', 'homeEnd', 'open', 
     :title="t('shortcuts.title')"
     @close="emit('close')"
   >
-    <table class="shortcuts">
-      <thead class="visually-hidden">
-        <tr>
-          <th scope="col">
-            {{ t('shortcuts.key') }}
-          </th>
-          <th scope="col">
-            {{ t('shortcuts.action') }}
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr
-          v-for="id in SHORTCUTS"
-          :key="id"
-        >
-          <td class="shortcut-keys">
-            <kbd>{{ t(`shortcuts.keys.${id}`) }}</kbd>
-          </td>
-          <td>{{ t(`shortcuts.actions.${id}`) }}</td>
-        </tr>
-      </tbody>
-    </table>
+    <ShortcutsTable />
+    <p
+      v-if="shortcutsPinned && !room"
+      class="shortcuts-pin-note"
+    >
+      {{ t('shortcuts.pinnedNoRoom') }}
+    </p>
     <template #actions>
+      <button
+        type="button"
+        class="button shortcuts-pin"
+        @click="togglePin"
+      >
+        {{ shortcutsPinned ? t('shortcuts.unpin') : t('shortcuts.pin') }}
+      </button>
       <button
         type="button"
         class="button"

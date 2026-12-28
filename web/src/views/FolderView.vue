@@ -14,6 +14,7 @@ import { useFolderStore } from '../stores/folder.ts';
 import { useLayoutStore } from '../stores/layout.ts';
 import { useWorkspaceStore, type OtherPane, type Tab } from '../stores/workspace.ts';
 import { useLocations } from '../location.ts';
+import KeyHint from '../components/KeyHint.vue';
 
 type P = 0 | 1;
 const route = useRoute(); const router = useRouter(); const { t } = useI18n();
@@ -249,6 +250,7 @@ onUnmounted(() => window.removeEventListener('resize', measure));
             class="icon icon-plus"
             aria-hidden="true"
           />
+          <KeyHint shortcut="newTab" />
         </button>
       </div>
       <div

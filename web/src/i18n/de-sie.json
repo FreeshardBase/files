@@ -1187,6 +1187,9 @@
     "key": "Taste",
     "action": "Aktion",
     "closeButton": "Schließen",
+    "pin": "Anheften",
+    "unpin": "Lösen",
+    "pinnedNoRoom": "Angeheftet: Die Liste steht rechts neben den Dateien, sobald das Fenster breit genug ist.",
     "keys": {
       "arrows": "↑ ↓",
       "galleryArrows": "← → ↑ ↓",

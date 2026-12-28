@@ -44,6 +44,7 @@ import { acceptDrag, acceptFileDrag, drag, droppedFiles, droppedPaths, pendingDr
 import { sortEntries } from '../sort.ts';
 import { intlLocale } from '../format.ts';
 import { previewKind } from '../preview.ts';
+import KeyHint from './KeyHint.vue';
 
 const props = defineProps<{ tabId: string; source: string; path: string; view: View; focused: boolean; select: string | null;
   other: OtherPane | null; tabs: boolean }>();
@@ -823,6 +824,7 @@ defineExpose({
           @click="creating = { error: null, busy: false }"
         >
           {{ $t('folder.newFolder') }}
+          <KeyHint shortcut="newFolder" />
         </button>
         <UploadButton
           v-if="canUpload"
@@ -912,6 +914,7 @@ defineExpose({
               @click="onAction('moveTo', selectedEntries)"
             >
               {{ $t('actions.moveTo') }}
+              <KeyHint shortcut="moveTo" />
             </button>
             <button
               type="button"
@@ -933,6 +936,7 @@ defineExpose({
             @click="onAction('copyTo', selectedEntries)"
           >
             {{ $t('actions.copyTo') }}
+            <KeyHint shortcut="copyTo" />
           </button>
           <!-- Two panes (#218): straight into the folder the other pane shows. -->
           <template v-if="canCopyOther">
@@ -963,6 +967,7 @@ defineExpose({
             @click="onAction('trash', selectedEntries)"
           >
             {{ $t('actions.trash') }}
+            <KeyHint shortcut="trash" />
           </button>
         </template>
         <template v-if="clipboard.items && canPaste">
