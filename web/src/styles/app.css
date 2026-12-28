@@ -109,12 +109,14 @@ a:where(:hover) { text-decoration: underline; }
 }
 /* The pinned shortcuts list (files#433): a 320 px column right of the main area behind a hairline, no scrim, the list
    staying in view while the page scrolls. App.vue only shows it while the 960 px page column still fits beside it. */
+/* files#446: the column takes the body's height and never sets it (contain: size), so the list can no longer lengthen
+   the page by the header's height; the list scrolls in itself, no higher than the column or the window. */
 .shortcuts-pinned {
-  flex: none; box-sizing: border-box; width: 320px; border-left: var(--border-w) solid var(--border);
+  flex: none; box-sizing: border-box; width: 320px; border-left: var(--border-w) solid var(--border); contain: size;
 }
 .shortcuts-pinned:focus { outline: none; }
 .shortcuts-pinned-inner {
-  position: sticky; top: 0; box-sizing: border-box; max-height: 100dvh; overflow-y: auto; padding: var(--space-5) var(--space-4);
+  position: sticky; top: 0; box-sizing: border-box; max-height: min(100%, 100dvh); overflow-y: auto; padding: var(--space-5) var(--space-4);
 }
 .shortcuts-pinned-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-3); }
 .shortcuts-pinned-title { margin: 0; font-size: var(--fs-h3); font-weight: 600; }
@@ -133,7 +135,9 @@ a:where(:hover) { text-decoration: underline; }
   .app-body:has(> .app-nav) {
     background: linear-gradient(to right, var(--surface) calc(var(--nav-width) - var(--border-w)), var(--border) 0 var(--nav-width), transparent 0);
   }
-  .app-nav { position: sticky; top: 0; align-self: flex-start; max-height: 100vh; overflow-y: auto; }
+  /* files#446: the sidebar stretches to the body, at most the window high, and its content never sets the body's height
+     (contain: size): beneath the header it used to reach a window's height and so lengthened a short page. */
+  .app-nav { position: sticky; top: 0; contain: size; max-height: 100vh; overflow-y: auto; }
 }
 /* The left edge is square, so the current place's 2 px bar stays straight instead of a curved bracket (#244). */
 .app-nav a {
