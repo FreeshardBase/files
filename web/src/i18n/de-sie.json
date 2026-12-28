@@ -99,7 +99,44 @@
       "heading": "Netzlaufwerk (WebDAV)",
       "intro": "Binden Sie Ihren Speicher auf dem Shard als Netzlaufwerk ein: im Finder, im Windows-Explorer oder mit anderen Programmen. Melden Sie sich dort mit einem App-Passwort an, nicht mit Ihrem Shard-Passwort.",
       "address": "Adresse",
-      "username": "Benutzername: ein beliebiger Name. Am App-Passwort erkennt der Shard, wer Sie sind."
+      "username": "Benutzername: ein beliebiger Name. Am App-Passwort erkennt der Shard, wer Sie sind.",
+      "guides": {
+        "heading": "Am Computer einbinden",
+        "windows": {
+          "steps": {
+            "1": "Öffnen Sie den Datei-Explorer, klicken Sie links mit der rechten Maustaste auf „Dieser PC“ und wählen Sie „Netzlaufwerk verbinden“.",
+            "2": "Wählen Sie einen Laufwerksbuchstaben. Ordner: {address}",
+            "3": "Setzen Sie den Haken bei „Verbindung mit anderen Anmeldeinformationen herstellen“ und klicken Sie auf „Fertig stellen“.",
+            "4": "Benutzername: ein beliebiger Name. Kennwort: ein App-Passwort. Setzen Sie den Haken bei „Anmeldedaten speichern“ und klicken Sie auf „OK“."
+          },
+          "limits": "Gut zu wissen: Windows verbindet sich nur über HTTPS. Der Windows-Explorer überträgt von sich aus keine Dateien über 50 MB; größere Dateien laden Sie hier in der Weboberfläche hoch oder herunter. Der Windows-Dienst „WebClient“ muss laufen."
+        },
+        "macos": {
+          "steps": {
+            "1": "Öffnen Sie den Finder und wählen Sie in der Menüleiste „Gehe zu“ → „Mit Server verbinden …“ (⌘ K).",
+            "2": "Serveradresse: {address}. Klicken Sie auf „Verbinden“.",
+            "3": "Wählen Sie „Registrierter Benutzer“. Name: ein beliebiger Name. Passwort: ein App-Passwort. Klicken Sie auf „Verbinden“.",
+            "4": "Ihr Speicher erscheint im Finder in der Seitenleiste unter „Orte“."
+          }
+        },
+        "gnome": {
+          "title": "GNOME Dateien",
+          "steps": {
+            "1": "Öffnen Sie „Dateien“ und klicken Sie links auf „Andere Orte“.",
+            "2": "Geben Sie unten bei „Mit Server verbinden“ {davs} ein und klicken Sie auf „Verbinden“.",
+            "3": "Benutzername: ein beliebiger Name. Passwort: ein App-Passwort. Klicken Sie auf „Verbinden“."
+          }
+        },
+        "kde": {
+          "title": "KDE Dolphin",
+          "steps": {
+            "1": "Öffnen Sie Dolphin und klicken Sie in die Adressleiste (Strg + L).",
+            "2": "Geben Sie {webdavs} ein und drücken Sie die Eingabetaste.",
+            "3": "Benutzername: ein beliebiger Name. Passwort: ein App-Passwort. Klicken Sie auf „OK“."
+          }
+        },
+        "password": "Nehmen Sie dafür ein App-Passwort, nicht Ihr Shard-Passwort. Sie erstellen es unten unter „App-Passwörter“."
+      }
     }
   },
   "appPasswords": {

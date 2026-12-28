@@ -18,6 +18,19 @@ import PreferencesSection from '../components/PreferencesSection.vue';
 const { t, locale } = useI18n();
 const store = useAppPasswordsStore();
 const address = computed(() => new URL('/dav/', location.origin).href);
+// The guides for computers (files#441): Windows Explorer and macOS Finder take the https address, GNOME Files wants
+// `davs://`, KDE Dolphin `webdavs://`. Each guide is one or more numbered lists,
+// `settings.webdav.guides.<list>.steps.1` to `.<n>`; Linux has one list per file manager with its own title.
+const davUrls = computed(() => ({
+  address: address.value,
+  davs: `davs://${location.host}/dav/`,
+  webdavs: `webdavs://${location.host}/dav/`,
+}));
+const DESKTOP = [
+  { key: 'windows', name: 'Windows', lists: [{ key: 'windows', steps: 4, titled: false }], limits: true },
+  { key: 'macos', name: 'macOS', lists: [{ key: 'macos', steps: 4, titled: false }], limits: false },
+  { key: 'linux', name: 'Linux', lists: [{ key: 'gnome', steps: 3, titled: true }, { key: 'kde', steps: 3, titled: true }], limits: false },
+] as const;
 const label = ref('');
 const invalid = ref(false);
 const busy = ref(false);
@@ -28,7 +41,7 @@ const revoking = ref<AppPassword | null>(null);
 const createButton = ref<HTMLButtonElement>();
 const passwordInput = ref<HTMLInputElement>();
 const session = useSessionStore();
-const ids = { account: useId(), webdav: useId(), passwords: useId(), label: useId(), labelError: useId(), address: useId(), password: useId() };
+const ids = { account: useId(), webdav: useId(), guides: useId(), passwords: useId(), label: useId(), labelError: useId(), address: useId(), password: useId() };
 onMounted(() => { void store.load(); });
 
 const date = (iso: string) => formatDate(iso, intlLocale(locale.value));
@@ -125,6 +138,60 @@ async function revoke() {
       <p class="trash-note">
         {{ $t('settings.webdav.username') }}
       </p>
+      <h3
+        :id="ids.guides"
+        class="desktop-guides-heading"
+      >
+        {{ $t('settings.webdav.guides.heading') }}
+      </h3>
+      <details
+        v-for="guide in DESKTOP"
+        :key="guide.key"
+        class="desktop-guide"
+        data-testid="desktop-guide"
+      >
+        <summary>{{ guide.name }}</summary>
+        <template
+          v-for="list in guide.lists"
+          :key="list.key"
+        >
+          <h4
+            v-if="list.titled"
+            class="desktop-guide-title"
+          >
+            {{ $t(`settings.webdav.guides.${list.key}.title`) }}
+          </h4>
+          <ol class="phone-steps">
+            <li
+              v-for="i in list.steps"
+              :key="i"
+            >
+              <i18n-t
+                :keypath="`settings.webdav.guides.${list.key}.steps.${i}`"
+                tag="span"
+                scope="global"
+              >
+                <template
+                  v-for="(url, name) in davUrls"
+                  :key="name"
+                  #[name]
+                >
+                  <code class="settings-mono">{{ url }}</code>
+                </template>
+              </i18n-t>
+            </li>
+          </ol>
+        </template>
+        <p
+          v-if="guide.limits"
+          class="trash-note"
+        >
+          {{ $t(`settings.webdav.guides.${guide.key}.limits`) }}
+        </p>
+        <p class="trash-note">
+          {{ $t('settings.webdav.guides.password') }}
+        </p>
+      </details>
       <p>
         <RouterLink :to="{ name: 'settings-phone' }">
           {{ $t('phone.title') }}

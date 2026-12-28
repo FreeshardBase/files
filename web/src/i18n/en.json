@@ -99,7 +99,44 @@
       "heading": "Network drive (WebDAV)",
       "intro": "Connect your storage on the shard as a network drive: in Finder, in Windows Explorer or with other programs. Sign in there with an app password, not with your shard password.",
       "address": "Address",
-      "username": "User name: any name you like. The app password tells the shard who you are."
+      "username": "User name: any name you like. The app password tells the shard who you are.",
+      "guides": {
+        "heading": "Connect on a computer",
+        "windows": {
+          "steps": {
+            "1": "Open File Explorer, right-click “This PC” on the left and choose “Map network drive”.",
+            "2": "Pick a drive letter. Folder: {address}",
+            "3": "Tick “Connect using different credentials” and click “Finish”.",
+            "4": "User name: any name you like. Password: an app password. Tick “Remember my credentials” and click “OK”."
+          },
+          "limits": "Good to know: Windows connects only over HTTPS. File Explorer does not transfer files over 50 MB by default; upload or download larger files here in the web app. The Windows service “WebClient” must be running."
+        },
+        "macos": {
+          "steps": {
+            "1": "Open Finder and choose “Go” → “Connect to Server…” (⌘ K) in the menu bar.",
+            "2": "Server address: {address}. Click “Connect”.",
+            "3": "Choose “Registered User”. Name: any name you like. Password: an app password. Click “Connect”.",
+            "4": "Your storage appears in the Finder sidebar under “Locations”."
+          }
+        },
+        "gnome": {
+          "title": "GNOME Files",
+          "steps": {
+            "1": "Open “Files” and click “Other Locations” on the left.",
+            "2": "At the bottom, under “Connect to Server”, enter {davs} and click “Connect”.",
+            "3": "User name: any name you like. Password: an app password. Click “Connect”."
+          }
+        },
+        "kde": {
+          "title": "KDE Dolphin",
+          "steps": {
+            "1": "Open Dolphin and click into the address bar (Ctrl + L).",
+            "2": "Enter {webdavs} and press Enter.",
+            "3": "User name: any name you like. Password: an app password. Click “OK”."
+          }
+        },
+        "password": "Use an app password for this, not your shard password. You create it below under “App passwords”."
+      }
     }
   },
   "appPasswords": {
