@@ -2,7 +2,9 @@
 // The storage overview (#156): the member's shard usage against their quota, split into files, trash, versions and
 // uploads in progress; for the admin the shard's disk with its reserve (#320); each cloud connection's provider quota;
 // and the largest folders of the home. The figures (sizes) are set in the mono face, inside the sentences too (#317);
-// the sentences as plain text stay the usage bars' value text.
+// the sentences as plain text stay the usage bars' value text. The member's own bar is split by kind (files#439, factory
+// #478) against what they use plus what they may still store (`home.free`), so it shows without a quota too; a legend
+// under it names each segment's kind and size, so the colours are never the only key.
 import { computed, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { ConnectionUsage } from '@files/shared';
@@ -12,6 +14,7 @@ import { useConnectionsStore } from '../stores/connections.ts';
 import { folderRoute } from '../api/paths.ts';
 import { formatSize, intlLocale } from '../format.ts';
 import UsageBar from '../components/UsageBar.vue';
+import StackedUsageBar from '../components/StackedUsageBar.vue';
 import { useLocations } from '../location.ts';
 
 const { t, locale } = useI18n();
@@ -36,6 +39,14 @@ const shardText = computed(() => {
     : t('storage.usedOf', { used: size(h.usage.total), total: size(h.quota) });
 });
 const parts = ['files', 'trash', 'versions', 'uploads'] as const;
+// Versions and uploads in progress count towards the usage (#156) and share one segment, so the segments add up.
+const segments = computed((): { key: string; bytes: number }[] => {
+  const u = home.value!.usage;
+  return [{ key: 'files', bytes: u.files }, { key: 'trash', bytes: u.trash }, { key: 'other', bytes: u.versions + u.uploads }];
+});
+// The legend: each segment with bytes, then the free space (always, the bar's empty track).
+const legend = computed(() => [...segments.value.filter((s) => s.bytes > 0), { key: 'free', bytes: home.value!.free }]);
+const legendText = computed(() => legend.value.map((s) => t(`storage.legend.${s.key}`, { size: size(s.bytes) })).join(' · '));
 // The sidebar already loaded the connections; a source it does not know yet is named by its id.
 const nameOf = (c: ConnectionUsage) => {
   const conn = connections.bySource(c.source);
@@ -85,13 +96,33 @@ const cloudText = (q: { used: number; total?: number }) => (q.total === undefine
             >{{ size(home.quota) }}</span>
           </template>
         </i18n-t>
-        <UsageBar
-          v-if="home.quota !== null"
-          :used="home.usage.total"
-          :total="home.quota"
+        <StackedUsageBar
+          :segments="segments"
+          :total="home.usage.total + home.free"
           :label="$t('storage.shardBar')"
-          :text="shardText"
+          :text="`${shardText} · ${legendText}`"
         />
+        <ul class="usage-legend">
+          <li
+            v-for="s in legend"
+            :key="s.key"
+            :data-segment="s.key"
+          >
+            <span
+              class="usage-swatch"
+              aria-hidden="true"
+            />
+            <i18n-t
+              :keypath="`storage.legend.${s.key}`"
+              tag="span"
+              scope="global"
+            >
+              <template #size>
+                <span class="value-mono">{{ size(s.bytes) }}</span>
+              </template>
+            </i18n-t>
+          </li>
+        </ul>
         <dl
           class="storage-breakdown"
           :aria-label="$t('storage.breakdown')"

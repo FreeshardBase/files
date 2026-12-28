@@ -155,7 +155,7 @@ SPA URLs are `/<source>/<folder path…>`; `/home/…` and `/share:<id>/…` are
 | `dav/xml.ts` | Request bodies read up to 1 MiB as text and parsed with xmldom (no DOCTYPE, bound prefixes only), property names and elements for responses. |
 | `routes/clientErrors.ts` | `POST /api/v1/client-errors` (#298): a member's browser error, redacted and trimmed again, logged at warn with the member's id; 20 per session and minute, the rest dropped with the same 204. No table. |
 | `routes/shareTarget.ts` | `POST /api/v1/share-target` (#158), reached only when no service worker took the share: the multipart body is accepted unread, then 303 to login (no session) or to the share page. |
-| `routes/storage.ts` | `GET /api/v1/storage` (the caller's usage, quota, provider quotas, largest folders) and the admin's `/api/v1/admin/members` (list with usage) and `PUT …/:id/quota` (#156), and `GET /api/v1/admin/disk` (#320). |
+| `routes/storage.ts` | `GET /api/v1/storage` (the caller's usage, quota, `free` = what they may still store, the smaller of the quota's rest and the disk above the reserve and the only disk figure a member gets, files#439; provider quotas, largest folders) and the admin's `/api/v1/admin/members` (list with usage) and `PUT …/:id/quota` (#156), and `GET /api/v1/admin/disk` (#320). |
 | `auth/oidc.ts` | `openid-client` wrapper: discovery, authorization URL, code exchange, PKCE helpers. |
 | `auth/routes.ts` | `/auth/login`, `/auth/callback` (failures redirect to `/?loginError=1`), `/auth/logout`, `/api/v1/me`, safe `returnTo`. |
 | `auth/sessions.ts` | Session and login-attempt rows (hashed ids, TTLs, single-use take, purge). |

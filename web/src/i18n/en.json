@@ -237,6 +237,12 @@
     "trash": "Trash",
     "versions": "Versions",
     "uploads": "Uploads in progress",
+    "legend": {
+      "files": "{size} files",
+      "trash": "{size} in the trash",
+      "other": "{size} versions and uploads",
+      "free": "{size} free"
+    },
     "clouds": "Cloud accounts",
     "noClouds": "You have not connected a cloud account yet.",
     "cloudUsedNoLimit": "{used} used · no limit",

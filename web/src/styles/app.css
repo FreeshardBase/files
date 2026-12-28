@@ -824,6 +824,19 @@ a:where(:hover) { text-decoration: underline; }
 .usage-bar > span[data-used='true'] { min-width: 2px; }
 .usage-percent { flex: none; color: var(--ink-muted); }
 .usage-bar[data-high='true'] > span { background: var(--danger); }
+/* The member's bar split by kind (files#439, factory #478): files in `--data`, the trash in muted ink, versions and
+   uploads in ink, each at least 3:1 on the track in both themes; the empty track is the free space. A kind without bytes
+   has no segment. Every segment keeps a 2 px sliver; the flex row takes that from the others, never past the track. From
+   90 % only the percentage turns red, so the colours stay the legend's. The legend repeats each kind and size in words. */
+.usage-stacked { display: flex; }
+.usage-stacked > span { flex: 0 1 auto; min-width: 2px; }
+.usage-stacked > [data-segment='trash'], .usage-legend [data-segment='trash'] .usage-swatch { background: var(--ink-muted); }
+.usage-stacked > [data-segment='other'], .usage-legend [data-segment='other'] .usage-swatch { background: var(--ink); }
+.usage-percent[data-high='true'] { color: var(--danger); }
+.usage-legend { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); list-style: none; margin: var(--space-2) 0 0; padding: 0; font-size: var(--fs-small); }
+.usage-legend li { display: inline-flex; align-items: center; gap: var(--space-1); }
+.usage-swatch { flex: none; width: 10px; height: 10px; border-radius: 2px; background: var(--data); }
+.usage-legend [data-segment='free'] .usage-swatch { background: var(--border-cool); }
 .storage-breakdown { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); margin: var(--space-3) 0 0; }
 .storage-breakdown dt { font: 600 var(--fs-label)/1.4 var(--font-ui); text-transform: uppercase; letter-spacing: var(--ls-label); color: var(--ink-muted); }
 .storage-breakdown dd { margin: 0; font-variant-numeric: tabular-nums; }

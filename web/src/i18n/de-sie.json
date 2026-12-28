@@ -237,6 +237,12 @@
     "trash": "Papierkorb",
     "versions": "Versionen",
     "uploads": "Laufende Uploads",
+    "legend": {
+      "files": "{size} Dateien",
+      "trash": "{size} Papierkorb",
+      "other": "{size} Versionen und Uploads",
+      "free": "{size} frei"
+    },
     "clouds": "Cloud-Konten",
     "noClouds": "Sie haben noch kein Cloud-Konto verbunden.",
     "cloudUsedNoLimit": "{used} belegt · unbegrenzt",

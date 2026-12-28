@@ -35,7 +35,11 @@ export async function registerStorageRoutes(app: FastifyInstance): Promise<void>
         return { source, error: { code } };
       }
     }));
-    return { home: { usage: await home.usage(), quota: home.quotaBytes(), largest: home.largestFolders(LARGEST_FOLDERS) }, connections };
+    // files#439 (factory #478): what the member may still store, the smaller of the quota's rest and the disk's bytes
+    // above the reserve. `left()` is only read, not under `serialized()`, so a page view never waits for or blocks writes.
+    const [usage, quotaLeft, diskLeft] = await Promise.all([home.usage(), home.remainingQuotaBytes(), app.deps.disk.left()]);
+    const free = Math.max(0, Math.min(quotaLeft, diskLeft));
+    return { home: { usage, quota: home.quotaBytes(), free, largest: home.largestFolders(LARGEST_FOLDERS) }, connections };
   });
 
   const view = async (r: MemberRow): Promise<MemberUsage> => ({

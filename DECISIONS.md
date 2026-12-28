@@ -434,7 +434,7 @@ Admin. The admin is the role from the OIDC claim (`FILES_OIDC_ROLE_CLAIM`/`FILES
 
 Entry. A number plus a unit, MB or GB, in powers of 1000 like every size the app shows (`format.ts`), so "50 MB" entered is "50 MB" displayed. Decimals with a point or a comma are accepted; anything else, or a negative number, is marked invalid in the form and not sent. No confirmation: setting or removing a quota loses nothing.
 
-Without a quota. The overview shows "used · no quota" and the breakdown, but no bar, because a bar needs a limit. With a quota the bar turns red from 90 %.
+Without a quota. The overview shows "used · no quota" and the breakdown, but no bar, because a bar needs a limit. With a quota the bar turns red from 90 %. (Superseded by files#439, see "2026-12-23: The member's bar by kind and their free space": the limit is now what the member may still store, so the bar shows without a quota too.)
 
 Not in this issue: per-member version caps (they stay configuration, #154), a shard-wide default quota for new members, notifications when a member nears the quota, and the share or upload target's quota for uploads into another member's share (#152).
 
@@ -1466,3 +1466,11 @@ Question: "My shares" only said where shares are made; a member who wants to sha
 Decision: a plain outline "New share" under the hint opens `ShareItemPicker`, a dialog over `<AppDialog>` that lists the folders and files of the member's own storage (`home` only) through the same list API as the folder tree. Each item is a radio row; a folder has its own "Open folder" button to go into it. "Next" hands the chosen entry to the existing `ShareDialog`; closing it reloads both lists as after "Edit", and the focus goes back to the button.
 
 Why: a separate component rather than a mode of `FolderPicker`, whose contract is "the folder shown is the choice" and which four views use; here the choice is an item and moving is apart from choosing, and on a phone a click on a folder cannot mean both. The folder shown is never a choice, so the root (which the server refuses to share, `PATH_INVALID`) is none; the internal `.files` never shows, because the list API never lists it. No new route, no new rights: the server checks each share and link as before. Cloud connections are left out on purpose (not part of this change).
+
+## 2026-12-23: The member's bar by kind and their free space (files#439, factory #478)
+
+"On the shard" is one bar split into files, trash, and versions with uploads in progress (one segment, so the segments add up to the usage of #156), against the usage plus `home.free`: what the member may still store, the smaller of the rest of their quota and `DiskReserve.left()`, never below 0. A legend under the bar names each segment and the free space in words. Without a quota the bar shows too; with one, the sentence stays "x of quota used".
+
+`free` is the only figure from the shard's disk a member gets (decided by Max, factory #478, 2026-12-17): not the volume's size, its free bytes or the reserve, which stay the admin's (#320). A member could already find it out by probing, since tus creation and `PUT content` with a declared size answer STORAGE_FULL past it. The overview reads `left()` without `serialized()`, so a page view never waits for or blocks a write.
+
+Not chosen: a bar only with a quota (invisible by default, and real shards have no admin to set one), `/admin/disk` for everyone (gives away size and reserve), estimating in the client.

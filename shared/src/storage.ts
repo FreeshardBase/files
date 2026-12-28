@@ -38,9 +38,13 @@ export type ProviderQuota = { used: number; total?: number };
  */
 export type ConnectionUsage = { source: string; quota?: ProviderQuota | null; error?: { code: ErrorCode } };
 
-/** `GET /api/v1/storage`: the caller's own usage per source. */
+/**
+ * `GET /api/v1/storage`: the caller's own usage per source. `home.free` (files#439, factory #478) is what the caller may
+ * still store: the smaller of the rest of their quota and the bytes left on the shard's disk above the reserve, never
+ * below 0. It is the only figure derived from the disk a member gets; the disk's size and reserve stay the admin's (#320).
+ */
 export type StorageOverview = {
-  home: { usage: HomeUsage; quota: number | null; largest: LargeFolder[] };
+  home: { usage: HomeUsage; quota: number | null; free: number; largest: LargeFolder[] };
   connections: ConnectionUsage[];
 };
 

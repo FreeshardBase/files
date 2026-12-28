@@ -728,6 +728,12 @@ export class LocalBackend implements StorageBackend {
     });
   }
 
+  /**
+   * Bytes the member may still add under their quota (files#439, factory #478), as the quota check counts them; Infinity
+   * without a quota. Read only, without the member's lock: the overview shows it, nothing is taken.
+   */
+  remainingQuotaBytes(): Promise<number> { return this.remainingQuota(); }
+
   /** The member's quota in bytes as the admin set it (#156), or null for none. */
   quotaBytes(): number | null {
     const quota = this.index.db.prepare('SELECT quota_bytes FROM users WHERE id = ?').pluck().get(this.index.userId) as number | null | undefined;
