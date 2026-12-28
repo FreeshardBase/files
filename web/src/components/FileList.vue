@@ -353,6 +353,7 @@ const fileHref = (e: Entry) => downloadHref(props.source, [e]);
               role="cell"
             >
               <button
+                v-if="!source.startsWith('root:')"
                 type="button"
                 class="icon-button star-toggle"
                 tabindex="-1"

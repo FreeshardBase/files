@@ -2,6 +2,7 @@
 // ("My storage › Projects", "Dropbox › Reports"), never a path with a leading slash.
 import { useI18n } from 'vue-i18n';
 import { useConnectionsStore } from './stores/connections.ts';
+import { useRootsStore } from './stores/roots.ts';
 
 export const parentOf = (p: string): string => p.slice(0, p.lastIndexOf('/')) || '/';
 
@@ -11,11 +12,14 @@ export const joinLocation = (root: string, path: string): string => [root, ...pa
 export function useLocations() {
   const { t } = useI18n();
   const connections = useConnectionsStore();
+  const roots = useRootsStore();
   /** The root's name: "My storage", a cloud's provider ("Dropbox"; the account is shown apart), "Shared with me". */
   const sourceName = (source: string): string => {
     if (source === 'home') return t('nav.home');
     const c = connections.bySource(source);
     if (c) return c.providerName;
+    const r = roots.bySource(source); // an extra root (files#449) by its configured label
+    if (r) return r.label;
     return source.startsWith('share:') ? t('nav.shared') : t('nav.connections');
   };
   /** The account of a cloud source, shown muted beside its provider; null for every other source. */

@@ -46,7 +46,22 @@ export type ConnectionUsage = { source: string; quota?: ProviderQuota | null; er
 export type StorageOverview = {
   home: { usage: HomeUsage; quota: number | null; free: number; largest: LargeFolder[] };
   connections: ConnectionUsage[];
+  /**
+   * The extra roots (files#449, factory #516) with their bytes: only for the admin and only where FILES_EXTRA_ROOTS sets
+   * any. Anyone else gets the overview without the key, exactly as before.
+   */
+  roots?: RootUsage[];
 };
+
+/**
+ * An extra root of `FILES_EXTRA_ROOTS` (files#449, factory #516) as the admin sees it: its source `root:<id>`, its label
+ * and the access it gives (`read` for `mode: "ro"`). `GET /api/v1/roots` lists them for the sidebar, empty for anyone
+ * but the admin.
+ */
+export type RootInfo = { source: string; label: string; access: 'read' | 'edit' };
+export type RootList = { items: RootInfo[] };
+/** An extra root in the storage overview: the bytes of its regular files, the hidden names not counted (no file twice). */
+export type RootUsage = RootInfo & { used: number };
 
 /**
  * `GET /api/v1/admin/disk` (#320): the data volume's size and free bytes, the reserve Files keeps free on it (writes that

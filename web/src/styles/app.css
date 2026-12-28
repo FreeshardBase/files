@@ -838,6 +838,12 @@ a:where(:hover) { text-decoration: underline; }
 .usage-stacked > span { flex: 0 1 auto; min-width: 2px; }
 .usage-stacked > [data-segment='trash'], .usage-legend [data-segment='trash'] .usage-swatch { background: var(--ink-muted); }
 .usage-stacked > [data-segment='other'], .usage-legend [data-segment='other'] .usage-swatch { background: var(--ink); }
+/* files#449 (factory #516): the admin's extra roots as hatched segments in the gauge colours, one hatching each in turn,
+   so they stay apart from the home's solid kinds without a new colour; the legend names each root. */
+.usage-stacked > [data-tone='root-a'], .usage-legend [data-tone='root-a'] .usage-swatch {
+  background: repeating-linear-gradient(135deg, var(--data) 0 3px, var(--ink) 3px 6px); }
+.usage-stacked > [data-tone='root-b'], .usage-legend [data-tone='root-b'] .usage-swatch {
+  background: repeating-linear-gradient(135deg, var(--ink-muted) 0 3px, var(--ink) 3px 6px); }
 .usage-percent[data-high='true'] { color: var(--danger); }
 .usage-legend { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); list-style: none; margin: var(--space-2) 0 0; padding: 0; font-size: var(--fs-small); }
 .usage-legend li { display: inline-flex; align-items: center; gap: var(--space-1); }

@@ -33,7 +33,7 @@ export async function registerLinkRoutes(app: FastifyInstance, perIp: AttemptLim
     const { user } = requireUser(req);
     const body = CreateLinkRequest.parse(req.body);
     // Only the caller's own items: a share is never passed on, not even as a link.
-    if (parseSource(body.source).kind === 'share') throw new AppError('FORBIDDEN');
+    if (['share', 'root'].includes(parseSource(body.source).kind)) throw new AppError('FORBIDDEN'); // root: files#449, never public
     const path = normalizeUserPath(body.path);
     if (path === '/') throw new AppError('PATH_INVALID');
     const expiresAt = parseExpiry(body.expiresAt) ?? null;

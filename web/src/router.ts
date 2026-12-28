@@ -29,13 +29,13 @@ import { useConnectionsStore } from './stores/connections.ts';
 export const isPublicPage = (pathname: string): boolean =>
   pathname === SIGNED_OUT_PATH || /^\/[sr]\/[A-Za-z0-9_-]{22}$/.test(pathname);
 
-// The URL is /<source>/<folder path…>: `home`, `share:<id>` (#146) and `conn:<id>` (#148). `/trash`, `/recent`,
+// The URL is /<source>/<folder path…>: `home`, `share:<id>` (#146), `conn:<id>` (#148) and `root:<id>` (files#449). `/trash`, `/recent`,
 // `/favourites`, `/tags`, `/smart`, `/shared`, `/my-shares`, `/connections`, `/storage`, `/duplicates`, `/members`, `/settings`, `/requests` and `/share-target` can never clash with a folder, since folders live
 // under their source. Every page has a name: an error report names the page by it, never by its path (#298).
 export const routes: RouteRecordRaw[] = [
   { path: '/', redirect: (to) => ({ path: '/home', query: to.query, hash: to.hash }) },
   // `folder`: the folder view shows the upload panel under its own toolbar (#239); App.vue shows it on every other view.
-  { path: '/:source(home|share:[A-Za-z0-9_-]{1,64}|conn:[A-Za-z0-9_-]{1,64})/:path(.*)*', name: 'folder', component: FolderView, meta: { folder: true } },
+  { path: '/:source(home|share:[A-Za-z0-9_-]{1,64}|conn:[A-Za-z0-9_-]{1,64}|root:[A-Za-z0-9_-]{1,64})/:path(.*)*', name: 'folder', component: FolderView, meta: { folder: true } },
   { path: '/favourites', name: 'favourites', component: FavouritesView },
   // A tag's items across sources (#212), and a smart folder's live result (#214).
   { path: '/tags/:name', name: 'tag', component: TagView },

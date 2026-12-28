@@ -22,7 +22,7 @@ const ZipQ = z.object({ path: z.union([z.string().min(1), z.array(z.string().min
 // First thing in every handler: resolve the source and check the access the route needs, before any input is read.
 async function resolvedFor(req: FastifyRequest, need: Access) {
   const { source } = z.object({ source: z.string() }).parse(req.params);
-  const resolved = await resolveSource(req, source);
+  const resolved = await resolveSource(req, source, { roots: true });
   if (need === 'edit' && resolved.access !== 'edit') throw new AppError('FORBIDDEN');
   return resolved;
 }

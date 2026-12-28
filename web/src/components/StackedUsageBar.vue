@@ -7,7 +7,8 @@
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
-const props = defineProps<{ segments: { key: string; bytes: number }[]; total: number; label: string; text: string }>();
+// `tone`: a segment's colour where its key is not a fixed kind (an extra root, files#449).
+const props = defineProps<{ segments: { key: string; bytes: number; tone?: string }[]; total: number; label: string; text: string }>();
 const { t } = useI18n();
 const used = computed(() => props.segments.reduce((sum, s) => sum + s.bytes, 0));
 const share = (bytes: number) => (props.total > 0 ? Math.min(100, (bytes / props.total) * 100) : 0);
@@ -34,6 +35,7 @@ const percentText = computed(() => (used.value > 0 && percent.value < 1
         v-for="s in shown"
         :key="s.key"
         :data-segment="s.key"
+        :data-tone="s.tone"
         :style="{ width: `${share(s.bytes)}%` }"
         aria-hidden="true"
       />

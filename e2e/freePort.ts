@@ -37,8 +37,8 @@ export async function freePorts(n: number, taken: readonly number[] = []): Promi
   return ports;
 }
 
-/** The ports of the three e2e servers and of the fake IdP (globalSetup.ts). */
-export const E2E_PORT_VARS = ['E2E_PORT', 'E2E_CLOUD_PORT', 'E2E_FULL_PORT', 'E2E_IDP_PORT'] as const;
+/** The ports of the four e2e servers and of the fake IdP (globalSetup.ts). */
+export const E2E_PORT_VARS = ['E2E_PORT', 'E2E_CLOUD_PORT', 'E2E_FULL_PORT', 'E2E_ROOTS_PORT', 'E2E_IDP_PORT'] as const;
 
 /**
  * Sets each unset variable of E2E_PORT_VARS in `env` to a free port of its own, different from the others and from

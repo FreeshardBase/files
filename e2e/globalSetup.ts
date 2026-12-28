@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process';
-import { createWriteStream, mkdtempSync, rmSync } from 'node:fs';
+import { createWriteStream, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startFakeIdp, type FakeIdp } from '../server/test/support/fakeIdp.ts';
@@ -40,9 +40,10 @@ export default async function globalSetup() {
   const port = process.env.E2E_PORT;
   const cloudPort = process.env.E2E_CLOUD_PORT;
   const fullPort = process.env.E2E_FULL_PORT;
+  const rootsPort = process.env.E2E_ROOTS_PORT;
   const idpPort = process.env.E2E_IDP_PORT;
-  if (!port || !cloudPort || !fullPort || !idpPort) {
-    throw new Error('E2E_PORT, E2E_CLOUD_PORT, E2E_FULL_PORT or E2E_IDP_PORT not set (playwright.config.ts sets them)');
+  if (!port || !cloudPort || !fullPort || !rootsPort || !idpPort) {
+    throw new Error('E2E_PORT, E2E_CLOUD_PORT, E2E_FULL_PORT, E2E_ROOTS_PORT or E2E_IDP_PORT not set (playwright.config.ts sets them)');
   }
   const origin = `http://localhost:${port}`;
   // 127.0.0.1, not localhost: cookies are not port-scoped, so the two servers must not share a host name.
@@ -51,6 +52,22 @@ export default async function globalSetup() {
   const cloudDataDir = mkdtempSync(join(tmpdir(), 'files-e2e-cloud-'));
   const fullOrigin = `http://localhost:${fullPort}`;
   const fullDataDir = mkdtempSync(join(tmpdir(), 'files-e2e-full-'));
+  // files#449 (factory #516): a server with two extra roots, like the shard's package sets them: a shared folder rw and
+  // the apps' data ro without Files' own folder. The folders are handed to the tests (e2e/extra-roots-449.spec.ts) in
+  // E2E_ROOTS_SHARD / E2E_ROOTS_APPDATA; the workers inherit the runner's env.
+  const rootsOrigin = `http://localhost:${rootsPort}`;
+  const rootsBase = mkdtempSync(join(tmpdir(), 'files-e2e-roots-'));
+  const rootsDataDir = join(rootsBase, 'data');
+  const rootsShard = join(rootsBase, 'shared');
+  const rootsAppData = join(rootsBase, 'app_data');
+  mkdirSync(join(rootsShard, 'Docs'), { recursive: true });
+  writeFileSync(join(rootsShard, 'Docs', 'note.txt'), 'shard note');
+  mkdirSync(join(rootsAppData, 'photos'), { recursive: true });
+  writeFileSync(join(rootsAppData, 'photos', 'config.json'), '{"a":1}');
+  mkdirSync(join(rootsAppData, 'files'), { recursive: true });
+  writeFileSync(join(rootsAppData, 'files', 'files.db'), 'not for the browser');
+  process.env.E2E_ROOTS_SHARD = rootsShard;
+  process.env.E2E_ROOTS_APPDATA = rootsAppData;
   const serverLog = process.env.E2E_SERVER_LOG;
   if (!serverLog) throw new Error('E2E_SERVER_LOG not set (playwright.config.ts sets it)');
   let idp: FakeIdp | undefined;
@@ -61,6 +78,7 @@ export default async function globalSetup() {
     rmSync(dataDir, { recursive: true, force: true });
     rmSync(cloudDataDir, { recursive: true, force: true });
     rmSync(fullDataDir, { recursive: true, force: true });
+    rmSync(rootsBase, { recursive: true, force: true });
     rmSync(serverLog, { force: true });
   };
   try {
@@ -87,6 +105,14 @@ export default async function globalSetup() {
       { ...env, FILES_PORT: fullPort, FILES_PUBLIC_URL: fullOrigin, FILES_DATA_DIR: fullDataDir, FILES_OIDC_ISSUER: idp.issuer,
         FILES_DISK_RESERVE: '1000TiB' },
       fullOrigin, (c) => servers.push(c));
+    // The same build with the extra roots (files#449); like the full server, its tests use only it in their context.
+    await startServer(['server/dist/main.js'],
+      { ...env, FILES_PORT: rootsPort, FILES_PUBLIC_URL: rootsOrigin, FILES_DATA_DIR: rootsDataDir, FILES_OIDC_ISSUER: idp.issuer,
+        FILES_EXTRA_ROOTS: JSON.stringify([
+          { id: 'shard', label: 'Shard', path: rootsShard, mode: 'rw' },
+          { id: 'appdata', label: 'AppData', path: rootsAppData, mode: 'ro', hide: ['files'] },
+        ]) },
+      rootsOrigin, (c) => servers.push(c));
   } catch (e) {
     await cleanup();
     throw e;

@@ -241,6 +241,7 @@
       "files": "{size} Dateien",
       "trash": "{size} Papierkorb",
       "other": "{size} Versionen und Uploads",
+      "root": "{label}: {size}",
       "free": "{size} frei"
     },
     "clouds": "Cloud-Konten",

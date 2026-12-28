@@ -4,7 +4,9 @@
 // and the largest folders of the home. The figures (sizes) are set in the mono face, inside the sentences too (#317);
 // the sentences as plain text stay the usage bars' value text. The member's own bar is split by kind (files#439, factory
 // #478) against what they use plus what they may still store (`home.free`), so it shows without a quota too; a legend
-// under it names each segment's kind and size, so the colours are never the only key.
+// under it names each segment's kind and size, so the colours are never the only key. For the admin, each extra root of
+// FILES_EXTRA_ROOTS (files#449, factory #516: the shard's folder, the apps' data) is a segment of its own, named by its
+// label in the legend; the bar's whole is then the home, the roots and the free space.
 import { computed, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { ConnectionUsage } from '@files/shared';
@@ -40,13 +42,21 @@ const shardText = computed(() => {
 });
 const parts = ['files', 'trash', 'versions', 'uploads'] as const;
 // Versions and uploads in progress count towards the usage (#156) and share one segment, so the segments add up.
-const segments = computed((): { key: string; bytes: number }[] => {
+type Segment = { key: string; bytes: number; label?: string; tone?: string };
+// Two hatchings in turn tell the roots apart from the home's kinds and from each other.
+const ROOT_TONES = ['root-a', 'root-b'] as const;
+const rootSegments = computed((): Segment[] => (storage.overview?.roots ?? []).map((r, i) =>
+  ({ key: r.source, bytes: r.used, label: r.label, tone: ROOT_TONES[i % ROOT_TONES.length] })));
+const segments = computed((): Segment[] => {
   const u = home.value!.usage;
-  return [{ key: 'files', bytes: u.files }, { key: 'trash', bytes: u.trash }, { key: 'other', bytes: u.versions + u.uploads }];
+  return [{ key: 'files', bytes: u.files }, { key: 'trash', bytes: u.trash }, { key: 'other', bytes: u.versions + u.uploads },
+    ...rootSegments.value];
 });
+const rootBytes = computed(() => rootSegments.value.reduce((sum, s) => sum + s.bytes, 0));
 // The legend: each segment with bytes, then the free space (always, the bar's empty track).
-const legend = computed(() => [...segments.value.filter((s) => s.bytes > 0), { key: 'free', bytes: home.value!.free }]);
-const legendText = computed(() => legend.value.map((s) => t(`storage.legend.${s.key}`, { size: size(s.bytes) })).join(' · '));
+const legend = computed((): Segment[] => [...segments.value.filter((s) => s.bytes > 0), { key: 'free', bytes: home.value!.free }]);
+const legendKey = (s: Segment) => (s.label !== undefined ? 'storage.legend.root' : `storage.legend.${s.key}`);
+const legendText = computed(() => legend.value.map((s) => t(legendKey(s), { size: size(s.bytes), label: s.label ?? '' })).join(' · '));
 // The sidebar already loaded the connections; a source it does not know yet is named by its id.
 const nameOf = (c: ConnectionUsage) => {
   const conn = connections.bySource(c.source);
@@ -98,7 +108,7 @@ const cloudText = (q: { used: number; total?: number }) => (q.total === undefine
         </i18n-t>
         <StackedUsageBar
           :segments="segments"
-          :total="home.usage.total + home.free"
+          :total="home.usage.total + rootBytes + home.free"
           :label="$t('storage.shardBar')"
           :text="`${shardText} · ${legendText}`"
         />
@@ -107,16 +117,20 @@ const cloudText = (q: { used: number; total?: number }) => (q.total === undefine
             v-for="s in legend"
             :key="s.key"
             :data-segment="s.key"
+            :data-tone="s.tone"
           >
             <span
               class="usage-swatch"
               aria-hidden="true"
             />
             <i18n-t
-              :keypath="`storage.legend.${s.key}`"
+              :keypath="legendKey(s)"
               tag="span"
               scope="global"
             >
+              <template #label>
+                {{ s.label }}
+              </template>
               <template #size>
                 <span class="value-mono">{{ size(s.bytes) }}</span>
               </template>

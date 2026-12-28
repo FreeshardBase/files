@@ -241,6 +241,7 @@
       "files": "{size} files",
       "trash": "{size} in the trash",
       "other": "{size} versions and uploads",
+      "root": "{label}: {size}",
       "free": "{size} free"
     },
     "clouds": "Cloud accounts",

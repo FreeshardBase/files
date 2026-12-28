@@ -11,6 +11,7 @@ import SearchBox from './components/SearchBox.vue';
 import AppTitle from './components/AppTitle.vue';
 import { isPublicPage } from './router.ts';
 import { useConnectionsStore } from './stores/connections.ts';
+import { useRootsStore } from './stores/roots.ts';
 import { folderRoute } from './api/paths.ts';
 import { useFavouritesStore } from './stores/favourites.ts';
 import { useSmartFoldersStore } from './stores/smartFolders.ts';
@@ -30,6 +31,7 @@ import { acceptDrag, drag, droppedPaths, pendingDrop, refuseDrag, springLeave, s
 const session = useSessionStore();
 const requests = useRequestsStore();
 const connections = useConnectionsStore();
+const roots = useRootsStore();
 const favourites = useFavouritesStore();
 const smartFolders = useSmartFoldersStore();
 const transfers = useTransfersStore();
@@ -173,6 +175,7 @@ onMounted(async () => {
     void requests.load(); // the badge of new files from file requests (#217)
     transfers.connect(); // the member's transfer jobs, live (#152)
     if (session.me.role === 'admin') void disk.load(); // the banner when the shard's disk is almost full (#320)
+    if (session.me.role === 'admin') void roots.load(); // the extra roots in the sidebar, only ever the admin's (files#449)
     actionLost.value = takeInterruptedAction();
   }
   if (!showLoginFailed) return;
@@ -337,6 +340,23 @@ onMounted(async () => {
                   aria-hidden="true"
                 />
                 {{ $t('nav.home') }}
+              </RouterLink>
+              <!-- files#449: the extra roots (the shard's folder, the apps' data), only the admin's. Nothing is dropped on
+                   them: a drop starts a transfer, and no transfer reaches an extra root in v1. -->
+              <RouterLink
+                v-for="r in roots.items"
+                :key="r.source"
+                :to="folderRoute(r.source, '/')"
+                active-class="active"
+                class="nav-root"
+                :class="{ active: inSource(r.source) }"
+                :data-access="r.access"
+              >
+                <span
+                  class="icon icon-folder"
+                  aria-hidden="true"
+                />
+                {{ r.label }}
               </RouterLink>
               <!-- files#434: the cloud accounts only where a provider is offered or a connection exists. -->
               <template v-if="connections.cloudsOffered">

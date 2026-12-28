@@ -15,7 +15,7 @@ import { downloadHref, folderRoute, sourceApi } from '../api/paths.ts';
 import ShareDialog from './ShareDialog.vue';
 import DetailsDrawer from './DetailsDrawer.vue';
 import FileList from './FileList.vue';
-import { useLongPress, wantsNativeMenu, type ItemAction } from '../itemActions.ts';
+import { ROOT_LIMITED, useLongPress, wantsNativeMenu, type ItemAction } from '../itemActions.ts';
 import Breadcrumbs from './Breadcrumbs.vue';
 import UploadButton from './UploadButton.vue';
 import ItemMenu, { type MenuItem } from './ItemMenu.vue';
@@ -33,6 +33,7 @@ import StateAlert from './StateAlert.vue';
 import RowSkeleton from './RowSkeleton.vue';
 import { useUploadsStore, type PickedFile } from '../stores/uploads.ts';
 import { useConnectionsStore } from '../stores/connections.ts';
+import { useRootsStore } from '../stores/roots.ts';
 import { useTransfersStore } from '../stores/transfers.ts';
 import { useFavouritesStore } from '../stores/favourites.ts';
 import { useSortStore } from '../stores/sort.ts';
@@ -143,7 +144,7 @@ onUnmounted(() => { barObserver.disconnect(); toolbarObserver.disconnect(); });
 const shareName = ref<string | null>(null);
 watch(source, async (s) => {
   shareName.value = null;
-  if (s === 'home' || s.startsWith('conn:')) return;
+  if (s === 'home' || s.startsWith('conn:') || s.startsWith('root:')) return;
   try {
     const root = await api.get<Entry>(`${sourceApi(s)}/stat`, { path: '/' });
     if (source.value === s) shareName.value = root.name;
@@ -153,8 +154,19 @@ watch(source, async (s) => {
 }, { immediate: true });
 // A connection (#148) is named after its provider; the account is a muted note beside the root crumb (#244).
 const connection = computed(() => connections.bySource(source.value));
+// An extra root (files#449, factory #516: the shard's folder, the apps' data), only ever the admin's. In v1 it offers
+// what the source routes do (open, download, details, and with `edit` new folder, upload by PUT, rename, cut/copy and
+// paste within it, trash), nothing that hangs rows off an item or starts a transfer: no share, link, request, favourite,
+// tag, comment, version, "Move to…"/"Copy to…", batch rename, copy to the other pane, and no paste or drop from or to
+// another source. The server refuses all of those for `root:*` anyway; the UI does not offer them.
+const roots = useRootsStore();
+const extraRoot = computed(() => source.value.startsWith('root:'));
+const isRootSource = (s: string) => s.startsWith('root:');
+/** Whether items may go from `from` to `to`: only a transfer job crosses sources, and none touches an extra root. */
+const crossOk = (from: string, to: string) => from === to || (!isRootSource(from) && !isRootSource(to));
 const rootLabel = computed(() => source.value === 'home' ? t('nav.breadcrumbRoot')
   : source.value.startsWith('conn:') ? (connection.value?.providerName ?? t('nav.connections'))
+  : extraRoot.value ? (roots.bySource(source.value)?.label ?? source.value)
   : (shareName.value ?? t('nav.shared')));
 const rootNote = computed(() => connection.value?.account ?? '');
 const folderName = computed(() => path.value === '/' ? (source.value === 'home' ? t('nav.home') : rootLabel.value) : path.value.split('/').pop()!);
@@ -163,7 +175,7 @@ const folderName = computed(() => path.value === '/' ? (source.value === 'home' 
 // upload wherever they may change things: the home, their own connections (#149) and shares with `edit` (#208).
 const editable = computed(() => folder.access === 'edit' && folder.source === source.value);
 const own = computed(() => source.value === 'home');
-const shareable = computed(() => !source.value.startsWith('share:'));
+const shareable = computed(() => !source.value.startsWith('share:') && !extraRoot.value);
 // A folder that failed to open offers nothing to do in it (#240): its toolbar is gone and the alert says why.
 const canUpload = computed(() => (own.value || editable.value) && !folder.error);
 const atHome = computed(() => source.value === 'home' && path.value === '/');
@@ -550,13 +562,13 @@ async function batchRename(req: RenameRequest) {
 // Tags (#212): the chips of this folder's items come with every listing; "Add tag" puts one tag on the whole selection
 // (all or nothing), and a refusal stays in the dialog with the typed name.
 const tagStore = useTagsStore();
-watch(() => folder.entries, () => { if (!folder.error) void tagStore.loadFolder(folder.source, folder.path); });
+watch(() => folder.entries, () => { if (!folder.error && !isRootSource(folder.source)) void tagStore.loadFolder(folder.source, folder.path); });
 const folderTags = computed(() => tagStore.folder.source === source.value && tagStore.folder.path === path.value
   ? tagStore.folder.byPath : {});
 const tagging = ref<{ entries: Entry[]; error: string | null; busy: boolean } | null>(null);
 // Comments (#213): the badges of this folder's items come with every listing; the drawer's thread keeps them current.
 const commentStore = useCommentsStore();
-watch(() => folder.entries, () => { if (!folder.error) void commentStore.loadFolder(folder.source, folder.path); });
+watch(() => folder.entries, () => { if (!folder.error && !isRootSource(folder.source)) void commentStore.loadFolder(folder.source, folder.path); });
 const folderComments = computed(() => commentStore.folder.source === source.value && commentStore.folder.path === path.value
   ? commentStore.folder.byPath : {});
 async function addTag(name: string) {
@@ -597,6 +609,7 @@ async function toggleFavourite(e: Entry) {
 }
 
 function onAction(action: ItemAction, entries: Entry[], from?: HTMLElement) {
+  if (extraRoot.value && ROOT_LIMITED.has(action)) return; // a key or a stale menu: not offered in an extra root
   if (action === 'moveTo' || action === 'copyTo') {
     picking.value = { mode: action === 'moveTo' ? 'move' : 'copy', source: folder.source, dir: folder.path, entries,
       returnFocus: from ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null) };
@@ -614,7 +627,7 @@ function onAction(action: ItemAction, entries: Entry[], from?: HTMLElement) {
   }
 }
 // Within one source items move and copy directly; from another source they become a transfer job (#152).
-const canPaste = computed(() => editable.value && clipboard.items !== null);
+const canPaste = computed(() => editable.value && clipboard.items !== null && crossOk(clipboard.items.source, folder.source));
 async function paste() {
   const clip = clipboard.items;
   if (!clip || !canPaste.value || acting.value) return;
@@ -678,7 +691,7 @@ watch(() => transfers.lastSettled, (j) => {
 // or a spring-loaded drag, #338) are copied, as between two drives of a desktop file manager (Shift moves: the transfer
 // job's copy, verify, delete), with the collision question asked against the target folder.
 async function onDrop(paths: string[], dir: string, from: string, mode: DropMode) {
-  if (!editable.value || acting.value) return;
+  if (!editable.value || acting.value || !crossOk(from, folder.source)) return;
   const items = paths.map((p) => ({ path: p, name: baseName(p) }));
   if (from === folder.source) { void transfer(mode, items.map((x) => ({ from: x.path, name: x.name })), dir); return; }
   acting.value = true;
@@ -719,7 +732,8 @@ async function toOther(mode: 'move' | 'copy', entries = selectedEntries.value) {
     acting.value = false;
   }
 }
-const canCopyOther = computed(() => props.other?.editable === true);
+const canCopyOther = computed(() => props.other?.editable === true && crossOk(source.value, props.other.source)
+  && !extraRoot.value && !isRootSource(props.other.source));
 
 // "Move to…" / "Copy to…" (#339): the folder picker across all places. Into this source the items move or copy directly
 // with the collision question; into another one a transfer job runs (a move is copy, verify, delete), asked against the
@@ -904,7 +918,7 @@ defineExpose({
               {{ $t('actions.rename') }}
             </button>
             <button
-              v-else
+              v-else-if="!extraRoot"
               type="button"
               class="button batch-rename-button"
               @click="openBatchRename"
@@ -926,6 +940,7 @@ defineExpose({
               {{ $t('actions.copy') }}
             </button>
             <button
+              v-if="!extraRoot"
               type="button"
               class="button"
               :disabled="acting"
@@ -935,6 +950,7 @@ defineExpose({
               <KeyHint shortcut="moveTo" />
             </button>
             <button
+              v-if="!extraRoot"
               type="button"
               class="button tag-button"
               :aria-label="$t('tags.addToSelection')"
@@ -948,6 +964,7 @@ defineExpose({
             </button>
           </template>
           <button
+            v-if="!extraRoot"
             type="button"
             class="button"
             :disabled="acting"
@@ -1089,6 +1106,7 @@ defineExpose({
       :entry="detailsEntry"
       :access="folder.access"
       :root-label="rootLabel"
+      :limited="extraRoot"
       @close="details = null"
       @share="shareFromDetails"
       @restored="onRestored"
